@@ -1,23 +1,36 @@
 "use client"
 
-import { useEffect, useRef, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { useSiteExperience } from "@/lib/factionContext"
 
+function canUseDesktopCursor(): boolean {
+  if (typeof window === "undefined") return false
+  const isFine = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false
+  const isCoarse = window.matchMedia?.("(pointer: coarse), (hover: none)").matches ?? false
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+  return isFine && !isCoarse && !reduceMotion
+}
+
 /**
- * Minimal <=24px Ring + Dot cinema cursor (zero morphing overlays, zero beige/grey patches)
- * + zero-React-rerender RAF sync that maps viewport pointer coordinates into local --mx/--my
- * on currently visible `.torch-ui` layers so mask-image illumination tracks accurately at any scroll.
+ * Minimal <=24px Ring + Dot cinema cursor strictly for desktop fine pointers.
+ * Completely unmounted on touch devices ((pointer: coarse) / (hover: none)).
  */
 export function CursorStage({ children }: { children: ReactNode }) {
   const { liteMode, torchOn } = useSiteExperience()
+  const [enabled, setEnabled] = useState<boolean>(() => canUseDesktopCursor())
   const ringRef = useRef<HTMLDivElement>(null)
   const dotRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (typeof window === "undefined") return
-    const isFine = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-    if (!isFine || reduceMotion) return
+    const mq = window.matchMedia?.("(hover: hover) and (pointer: fine)")
+    const update = () => setEnabled(canUseDesktopCursor())
+    update()
+    mq?.addEventListener?.("change", update)
+    return () => mq?.removeEventListener?.("change", update)
+  }, [])
+
+  useEffect(() => {
+    if (!enabled) return
 
     let pointerX = window.innerWidth * 0.5
     let pointerY = window.innerHeight * 0.5
@@ -34,7 +47,6 @@ export function CursorStage({ children }: { children: ReactNode }) {
       if (nodes.length === 0) return
 
       const vh = window.innerHeight
-      // Phase 1: batch all layout reads
       const updates: Array<{ el: HTMLElement; lx: number; ly: number }> = []
       for (let i = 0; i < nodes.length; i++) {
         const el = nodes[i]
@@ -46,7 +58,6 @@ export function CursorStage({ children }: { children: ReactNode }) {
           ly: pointerY - rect.top,
         })
       }
-      // Phase 2: batch all style writes (zero layout thrash)
       for (let i = 0; i < updates.length; i++) {
         const u = updates[i]
         u.el.style.setProperty("--mx", `${u.lx.toFixed(1)}px`)
@@ -72,7 +83,6 @@ export function CursorStage({ children }: { children: ReactNode }) {
       }
 
       if (ring) {
-        // Strict <=24px max: base 20px, hover 24px (1.2x), pressed 16px (0.8x)
         const scale = pressed ? 0.8 : hoveringInteractive ? 1.2 : 1
         ring.style.opacity = visible ? "1" : "0"
         ring.style.borderColor = hoveringInteractive
@@ -99,6 +109,7 @@ export function CursorStage({ children }: { children: ReactNode }) {
     }
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
       pointerX = e.clientX
       pointerY = e.clientY
       visible = true
@@ -109,7 +120,8 @@ export function CursorStage({ children }: { children: ReactNode }) {
       wake()
     }
 
-    const onDown = () => {
+    const onDown = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
       pressed = true
       wake()
     }
@@ -125,9 +137,7 @@ export function CursorStage({ children }: { children: ReactNode }) {
       wake()
     }
 
-    const onScroll = () => {
-      wake()
-    }
+    const onScroll = () => wake()
 
     window.addEventListener("pointermove", onMove, { passive: true })
     window.addEventListener("pointerdown", onDown, { passive: true })
@@ -145,27 +155,28 @@ export function CursorStage({ children }: { children: ReactNode }) {
       document.removeEventListener("pointerleave", onLeave)
       window.removeEventListener("scroll", onScroll)
     }
-  }, [liteMode, torchOn])
+  }, [enabled, liteMode, torchOn])
 
   return (
     <div className="cursor-stage">
       {children}
 
-      {/* Minimal 20px Ring (24px max on hover) — strictly transparent interior */}
-      <div
-        ref={ringRef}
-        data-cursor=""
-        aria-hidden="true"
-        className="cursor-ring-only pointer-events-none fixed left-0 top-0 z-[95] h-5 w-5 opacity-0 transition-[border-color] duration-150"
-      />
-
-      {/* Crisp 4px Center Dot */}
-      <div
-        ref={dotRef}
-        data-cursor=""
-        aria-hidden="true"
-        className="cursor-center-dot pointer-events-none fixed left-0 top-0 z-[96] h-1 w-1 opacity-0"
-      />
+      {enabled && (
+        <>
+          <div
+            ref={ringRef}
+            data-cursor=""
+            aria-hidden="true"
+            className="cursor-ring-only pointer-events-none fixed left-0 top-0 z-[95] h-5 w-5 opacity-0 transition-[border-color] duration-150"
+          />
+          <div
+            ref={dotRef}
+            data-cursor=""
+            aria-hidden="true"
+            className="cursor-center-dot pointer-events-none fixed left-0 top-0 z-[96] h-1 w-1 opacity-0"
+          />
+        </>
+      )}
     </div>
   )
 }

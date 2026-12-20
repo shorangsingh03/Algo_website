@@ -7,16 +7,34 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 const CONCURRENCY = 8
 const SAFETY_MS = 8500
-const READY_AFTER = MEDIA_CONFIG.preloadCount // 60 high-priority frames
+const READY_AFTER = MEDIA_CONFIG.preloadCount
+
+function detectTouch(): boolean {
+  if (typeof window === "undefined") return false
+  return (
+    (window.matchMedia?.("(pointer: coarse), (hover: none)").matches ?? false) ||
+    window.innerWidth <= 820
+  )
+}
 
 export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean) => void }) {
   const { liteMode } = useSiteExperience()
   const [progress, setProgress] = useState(0)
   const [ready, setReady] = useState(false)
   const [phase, setPhase] = useState<"loading" | "igniting" | "gone">("loading")
+  const [isTouchOrMobile, setIsTouchOrMobile] = useState<boolean>(() => detectTouch())
 
   useEffect(() => {
-    // Prefetch cues.json + raw bytes of Cue 1 behind preloader so ENTER plays with zero gap
+    const onResize = () => setIsTouchOrMobile(detectTouch())
+    window.addEventListener("resize", onResize, { passive: true })
+    window.addEventListener("orientationchange", onResize, { passive: true })
+    return () => {
+      window.removeEventListener("resize", onResize)
+      window.removeEventListener("orientationchange", onResize)
+    }
+  }, [])
+
+  useEffect(() => {
     void spaceAudio.preloadFirstCue()
 
     const set = activeSet()
@@ -103,7 +121,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
     }
   }, [liteMode])
 
-  // Synchronous gesture handler: resumes AudioContext & fires ignition boom + 0.6s music fade with ZERO gap (iOS Safari safe)
   const triggerReveal = (withAudio: boolean) => {
     if (phase !== "loading") return
     spaceAudio.onIgnite(withAudio)
@@ -130,6 +147,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   const percent = Math.round(progress * 100)
   const igniting = phase === "igniting"
 
+  const ringScaleMid = isTouchOrMobile ? 2.1 : 4.8
+  const ringScaleEnd = isTouchOrMobile ? 3.2 : 9.2
+  const outerRingExit = isTouchOrMobile ? "scale-[1.35] opacity-0" : "scale-[2.2] opacity-0"
+  const innerRingExit = isTouchOrMobile ? "scale-[1.6] opacity-0" : "scale-[2.8] opacity-0"
+
   return (
     <div
       role="status"
@@ -145,29 +167,44 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
       />
 
       <div
-        className={`font-mono-hud pointer-events-none fixed inset-6 z-10 flex flex-col justify-between text-[11px] uppercase tracking-[0.22em] text-starlight/65 transition-opacity duration-500 sm:inset-10 ${
+        className={`font-mono-hud pointer-events-none fixed inset-5 z-10 flex flex-col justify-between text-[11px] uppercase tracking-[0.18em] text-starlight/70 transition-opacity duration-500 sm:inset-10 sm:tracking-[0.22em] ${
           igniting ? "opacity-0" : "opacity-100"
         }`}
+        style={{
+          paddingTop: "env(safe-area-inset-top, 0px)",
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+        }}
       >
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex items-center justify-between gap-3">
           <span>VIT MUMBAI · 19.02°N</span>
-          <span>ALGORHYTHM · 2027</span>
+          <span className="text-right">ALGORHYTHM · 2027</span>
         </div>
-        <div className="flex items-center justify-between gap-4">
-          <span className="text-starlight/85">
+        <div className="flex items-center justify-between gap-3">
+          <span className="text-starlight/90">
             {ready ? "HORIZON ALIGNED" : `CALIBRATING ${String(percent).padStart(3, "0")}%`}
           </span>
-          <span>72.87°E · DEEP SPACE</span>
+          <span className="text-right">72.87°E · DEEP SPACE</span>
         </div>
       </div>
 
-      <div className="relative flex h-full w-full flex-col items-center justify-center px-6">
-        <div className="relative flex h-72 w-72 items-center justify-center sm:h-96 sm:w-96">
+      {/* Center Astrolabe sized from min(100vw, 100svh) on phones; desktop 24rem unchanged */}
+      <div className="relative flex h-full w-full flex-col items-center justify-center px-5">
+        <div
+          className="relative flex items-center justify-center md:h-96 md:w-96"
+          style={
+            isTouchOrMobile
+              ? {
+                  width: "min(76vw, 56svh, 300px)",
+                  height: "min(76vw, 56svh, 300px)",
+                }
+              : undefined
+          }
+        >
           <svg
             viewBox="0 0 360 360"
             aria-hidden="true"
             className={`astrolabe-cw pointer-events-none absolute inset-0 h-full w-full transition-all duration-700 ${
-              igniting ? "scale-[2.2] opacity-0" : "opacity-100"
+              igniting ? outerRingExit : "opacity-100"
             }`}
           >
             <circle cx="180" cy="180" r="168" fill="none" stroke="rgba(243,239,230,0.16)" strokeWidth="0.75" strokeDasharray="2 8" />
@@ -192,7 +229,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
             viewBox="0 0 260 260"
             aria-hidden="true"
             className={`astrolabe-ccw pointer-events-none absolute h-[66%] w-[66%] transition-all duration-700 ${
-              igniting ? "scale-[2.8] opacity-0" : "opacity-100"
+              igniting ? innerRingExit : "opacity-100"
             }`}
           >
             <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(var(--accent-rgb), 0.34)" strokeWidth="0.85" strokeDasharray="48 18 6 18" />
@@ -208,11 +245,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
               initial={{ scaleX: 0.04, opacity: 0.2 }}
               animate={
                 igniting
-                  ? { scaleX: [0.08, 1.35, 3.8], opacity: [0.4, 1, 0] }
+                  ? { scaleX: [0.08, 1.15, isTouchOrMobile ? 1.5 : 3.8], opacity: [0.4, 1, 0] }
                   : { scaleX: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
               }
               transition={{ duration: igniting ? 1.15 : 0.35, delay: igniting ? 0.15 : 0, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute h-[1.5px] w-64"
+              className="absolute h-[1.5px] w-56 sm:w-64"
               style={{
                 background:
                   "linear-gradient(90deg, transparent 0%, rgba(232,179,90,0.5) 28%, rgba(255,252,245,1) 50%, rgba(232,179,90,0.5) 72%, transparent 100%)",
@@ -222,11 +259,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
               initial={{ scaleY: 0.04, opacity: 0.2 }}
               animate={
                 igniting
-                  ? { scaleY: [0.08, 1.25, 2.8], opacity: [0.4, 1, 0] }
+                  ? { scaleY: [0.08, 1.1, isTouchOrMobile ? 1.45 : 2.8], opacity: [0.4, 1, 0] }
                   : { scaleY: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
               }
               transition={{ duration: igniting ? 1.1 : 0.35, delay: igniting ? 0.18 : 0, ease: [0.16, 1, 0.3, 1] }}
-              className="absolute h-64 w-[1.5px]"
+              className="absolute h-56 w-[1.5px] sm:h-64"
               style={{
                 background:
                   "linear-gradient(180deg, transparent 0%, rgba(232,179,90,0.5) 28%, rgba(255,252,245,1) 50%, rgba(232,179,90,0.5) 72%, transparent 100%)",
@@ -236,21 +273,21 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
               <>
                 <motion.span
                   initial={{ scaleX: 0.05, opacity: 0, rotate: 45 }}
-                  animate={{ scaleX: [0.05, 0.85, 1.8], opacity: [0, 0.7, 0], rotate: 45 }}
+                  animate={{ scaleX: [0.05, 0.85, 1.5], opacity: [0, 0.7, 0], rotate: 45 }}
                   transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute h-px w-48"
+                  className="absolute h-px w-44 sm:w-48"
                   style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
                 />
                 <motion.span
                   initial={{ scaleX: 0.05, opacity: 0, rotate: -45 }}
-                  animate={{ scaleX: [0.05, 0.85, 1.8], opacity: [0, 0.7, 0], rotate: -45 }}
+                  animate={{ scaleX: [0.05, 0.85, 1.5], opacity: [0, 0.7, 0], rotate: -45 }}
                   transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute h-px w-48"
+                  className="absolute h-px w-44 sm:w-48"
                   style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
                 />
                 <motion.span
                   initial={{ scaleX: 0.04, scaleY: 1, opacity: 0 }}
-                  animate={{ scaleX: [0.04, 1.2, 2.2], scaleY: [1, 2.2, 0.6], opacity: [0, 0.98, 0] }}
+                  animate={{ scaleX: [0.04, 1, 1.4], scaleY: [1, 2, 0.6], opacity: [0, 0.98, 0] }}
                   transition={{ duration: 1.3, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
                   className="fixed left-0 right-0 h-[3px] w-screen"
                   style={{
@@ -260,22 +297,22 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   }}
                 />
                 <motion.span
-                  initial={{ scale: 0.1, opacity: 0, x: -3 }}
-                  animate={{ scale: [0.1, 4.6, 8.8], opacity: [0, 0.65, 0], x: -5 }}
+                  initial={{ scale: 0.1, opacity: 0, x: -2 }}
+                  animate={{ scale: [0.1, ringScaleMid * 0.95, ringScaleEnd * 0.95], opacity: [0, 0.65, 0], x: -4 }}
                   transition={{ duration: 1.15, delay: 0.64, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute h-28 w-28 rounded-full border border-[#ff6b6b]"
+                  className="absolute h-24 w-24 rounded-full border border-[#ff6b6b] sm:h-28 sm:w-28"
                 />
                 <motion.span
                   initial={{ scale: 0.1, opacity: 0 }}
-                  animate={{ scale: [0.1, 4.8, 9.2], opacity: [0, 0.85, 0] }}
+                  animate={{ scale: [0.1, ringScaleMid, ringScaleEnd], opacity: [0, 0.85, 0] }}
                   transition={{ duration: 1.18, delay: 0.67, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute h-28 w-28 rounded-full border-[1.5px] border-[#fff7e6]"
+                  className="absolute h-24 w-24 rounded-full border-[1.5px] border-[#fff7e6] sm:h-28 sm:w-28"
                 />
                 <motion.span
-                  initial={{ scale: 0.1, opacity: 0, x: 3 }}
-                  animate={{ scale: [0.1, 5.0, 9.6], opacity: [0, 0.65, 0], x: 5 }}
+                  initial={{ scale: 0.1, opacity: 0, x: 2 }}
+                  animate={{ scale: [0.1, ringScaleMid * 1.04, ringScaleEnd * 1.04], opacity: [0, 0.65, 0], x: 4 }}
                   transition={{ duration: 1.2, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                  className="absolute h-28 w-28 rounded-full border border-[#7cc8ff]"
+                  className="absolute h-24 w-24 rounded-full border border-[#7cc8ff] sm:h-28 sm:w-28"
                 />
                 <motion.span
                   initial={{ scale: 0.15, opacity: 0 }}
@@ -291,12 +328,13 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
             )}
           </div>
 
+          {/* >=112px mobile / 144px desktop hit area around ENTER */}
           <button
             type="button"
             disabled={!ready}
             onClick={() => triggerReveal(true)}
             aria-label="Enter ALGORHYTHM with sound"
-            className={`group relative z-20 flex h-36 w-36 flex-col items-center justify-center rounded-full transition-all duration-500 ${
+            className={`group relative z-20 flex h-28 w-28 flex-col items-center justify-center rounded-full transition-all duration-500 sm:h-36 sm:w-36 ${
               ready && !igniting
                 ? "border border-starlight/30 bg-[#050505]/25 hover:scale-105 hover:border-stellar"
                 : "border border-transparent"
@@ -316,7 +354,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.4 }}
-                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.3em] text-starlight transition group-hover:text-stellarlight"
+                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.28em] text-starlight transition group-hover:text-stellarlight"
                 >
                   Enter
                 </motion.span>
@@ -326,19 +364,23 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
         </div>
 
         <div
-          className={`mt-5 flex flex-col items-center text-center transition-opacity duration-400 ${
+          className={`mt-5 flex flex-col items-center gap-2 text-center transition-opacity duration-400 ${
             igniting ? "opacity-0" : "opacity-100"
           }`}
         >
-          <p className="font-cinema text-xs font-normal uppercase tracking-[0.22em] text-starlight/70">
-            {ready ? "Select the singularity or press Enter · Sound on" : "Aligning optical frames"}
+          <p className="font-cinema text-xs font-normal uppercase tracking-[0.22em] text-starlight/80">
+            {ready
+              ? isTouchOrMobile
+                ? "TAP TO ENTER · SOUND ON"
+                : "Select the singularity or press Enter · Sound on"
+              : "Aligning optical frames"}
           </p>
 
           {ready && (
             <button
               type="button"
               onClick={() => triggerReveal(false)}
-              className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.22em] text-starlight/65 underline decoration-starlight/30 underline-offset-4 transition hover:text-starlight"
+              className="font-mono-hud inline-flex min-h-[44px] items-center justify-center px-5 text-[11px] uppercase tracking-[0.22em] text-starlight/75 underline decoration-starlight/35 underline-offset-4 transition hover:text-starlight"
             >
               Continue silently
             </button>

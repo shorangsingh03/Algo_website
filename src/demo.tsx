@@ -39,12 +39,10 @@ function SiteShell({
   const { liteMode, passModalOpen } = useSiteExperience()
   const [ignited, setIgnited] = useState(false)
 
-  // Keep audio beat analyzer & Lite Mode in sync
   useEffect(() => {
     spaceAudio.setLiteMode(liteMode)
   }, [liteMode])
 
-  // Desktop-only Lenis smooth scrolling; phones strictly keep native scroll
   useDesktopSmoothScroll(ignited && !liteMode)
 
   const handleIgnite = useCallback(
@@ -102,13 +100,14 @@ function SiteShell({
           {/* Factions (Frames 198 -> 218) */}
           <FactionsSection />
 
-          {/* IV. Window Interlude — Slowed Observation Deck (Frames 218 -> 252) */}
+          {/* IV. Window Interlude — Top-third on portrait phones so pilot silhouette stays clear! */}
           <SceneInterlude
             id="window-view"
             frameStart={218}
             frameEnd={252}
             runwayHeight="165svh"
             numeral="IV"
+            mobilePosition="top"
             statement={
               <>
                 Eight arenas wait beyond the <strong className="font-bold text-white">glass</strong>.
@@ -116,10 +115,10 @@ function SiteShell({
             }
           />
 
-          {/* Curved Dark Poster Wall + Full-Height Dossier + Constellations (Frames 252 -> 294) */}
+          {/* Curved Dark Poster Wall (Desktop) / Scroll-Snap Arc + Bottom Sheet (Mobile) */}
           <EventsSection />
 
-          {/* V. Core Impact Interlude — Letterbox + Micro-Tremor (Frames 294 -> 324) */}
+          {/* V. Core Impact Interlude (Frames 294 -> 324) */}
           <SceneInterlude
             id="core-impact"
             frameStart={294}

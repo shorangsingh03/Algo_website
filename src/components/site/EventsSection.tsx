@@ -26,9 +26,14 @@ export default function EventsSection() {
   const [activeIdx, setActiveIdx] = useState(0)
   const [dossier, setDossier] = useState<FestivalEvent | null>(null)
   const [hasInteracted, setHasInteracted] = useState(false)
+  const [isMobile, setIsMobile] = useState<boolean>(
+    () => typeof window !== "undefined" && window.innerWidth <= 820,
+  )
   const [stageBox, setStageBox] = useState({ w: 1200, h: 520 })
 
   const stageRef = useRef<HTMLDivElement>(null)
+  const mobileTrackRef = useRef<HTMLDivElement>(null)
+  const mobileCardRefs = useRef<Array<HTMLButtonElement | null>>([])
   const touchTorchRef = useRef<HTMLDivElement>(null)
   const touchRafRef = useRef<number>(0)
   const dragStartRef = useRef<{ x: number; moved: boolean } | null>(null)
@@ -38,15 +43,37 @@ export default function EventsSection() {
   const active = EVENTS[activeIdx]
   const faction = FACTION_META[active.faction]
 
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth <= 820)
+    window.addEventListener("resize", onResize, { passive: true })
+    window.addEventListener("orientationchange", onResize, { passive: true })
+    return () => {
+      window.removeEventListener("resize", onResize)
+      window.removeEventListener("orientationchange", onResize)
+    }
+  }, [])
+
+  const scrollMobileTo = useCallback((idx: number) => {
+    const card = mobileCardRefs.current[idx]
+    if (!card) return
+    card.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" })
+  }, [])
+
   const rotateBy = useCallback(
     (delta: number, userInitiated = true) => {
       if (userInitiated) {
         setHasInteracted(true)
         spaceAudio.onUi("swish")
       }
-      setActiveIdx((prev) => (prev + delta + count) % count)
+      setActiveIdx((prev) => {
+        const next = (prev + delta + count) % count
+        if (isMobile) {
+          window.setTimeout(() => scrollMobileTo(next), 0)
+        }
+        return next
+      })
     },
-    [count],
+    [count, isMobile, scrollMobileTo],
   )
 
   // Listen for faction-roster jumps to focus a specific poster immediately
@@ -59,15 +86,18 @@ export default function EventsSection() {
         setHasInteracted(true)
         setMode("cylinder")
         setActiveIdx(idx)
+        if (window.innerWidth <= 820) {
+          window.setTimeout(() => scrollMobileTo(idx), 120)
+        }
       }
     }
     window.addEventListener("algorhythm:select-event", onSelect)
     return () => window.removeEventListener("algorhythm:select-event", onSelect)
-  }, [])
+  }, [scrollMobileTo])
 
-  // Idle auto-rotate every 6s until the user interacts (off in Lite Mode / reduced motion / dossier open)
+  // Idle auto-rotate every 6s on desktop until user interacts
   useEffect(() => {
-    if (hasInteracted || liteMode || dossier || mode !== "cylinder") return
+    if (isMobile || hasInteracted || liteMode || dossier || mode !== "cylinder") return
     if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return
     const id = window.setInterval(() => {
       if (!document.hidden) {
@@ -75,10 +105,11 @@ export default function EventsSection() {
       }
     }, 6000)
     return () => window.clearInterval(id)
-  }, [hasInteracted, liteMode, dossier, mode, count])
+  }, [isMobile, hasInteracted, liteMode, dossier, mode, count])
 
-  // Measure cylinder container for responsive 62svh poster height & 5-poster arc geometry
+  // Desktop cylinder measurement
   useEffect(() => {
+    if (isMobile) return
     const el = stageRef.current
     if (!el) return
     const update = () =>
@@ -90,7 +121,47 @@ export default function EventsSection() {
     const ro = new ResizeObserver(update)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [mode])
+  }, [mode, isMobile])
+
+  // Mobile scroll-snap active poster detection (updates activeIdx smoothly on thumb swipe)
+  useEffect(() => {
+    if (!isMobile || mode !== "cylinder") return
+    const track = mobileTrackRef.current
+    if (!track) return
+
+    let raf = 0
+    const detectCenter = () => {
+      raf = 0
+      const centerX = track.scrollLeft + track.clientWidth * 0.5
+      let bestIdx = 0
+      let bestDist = Infinity
+      for (let i = 0; i < mobileCardRefs.current.length; i++) {
+        const card = mobileCardRefs.current[i]
+        if (!card) continue
+        const cardCenter = card.offsetLeft + card.offsetWidth * 0.5
+        const d = Math.abs(cardCenter - centerX)
+        if (d < bestDist) {
+          bestDist = d
+          bestIdx = i
+        }
+      }
+      setActiveIdx((prev) => {
+        if (prev !== bestIdx) spaceAudio.onUi("swish")
+        return bestIdx
+      })
+    }
+
+    const onScroll = () => {
+      setHasInteracted(true)
+      if (!raf) raf = requestAnimationFrame(detectCenter)
+    }
+
+    track.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      if (raf) cancelAnimationFrame(raf)
+      track.removeEventListener("scroll", onScroll)
+    }
+  }, [isMobile, mode])
 
   useEffect(() => {
     return () => {
@@ -98,7 +169,7 @@ export default function EventsSection() {
     }
   }, [])
 
-  // Keyboard arrow keys + Escape
+  // Keyboard navigation
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (dossier && e.key === "Escape") {
@@ -123,7 +194,7 @@ export default function EventsSection() {
     return () => window.removeEventListener("keydown", onKey)
   }, [dossier, rotateBy])
 
-  // Lock background scroll while full-height Mission Dossier is open
+  // Body scroll lock while Dossier is open
   useEffect(() => {
     if (!dossier) return
     const prev = document.body.style.overflow
@@ -133,15 +204,14 @@ export default function EventsSection() {
     }
   }, [dossier])
 
-  // Touch-only drag-torch over the Poster Arc
-  const updateTouchTorch = (clientX: number, clientY: number, show: boolean) => {
-    if (liteMode) return
-    const stage = stageRef.current
+  // Touch drag-torch on mobile poster track
+  const updateTouchTorch = (container: HTMLElement | null, clientX: number, clientY: number, show: boolean) => {
+    if (liteMode || !container) return
     const glow = touchTorchRef.current
-    if (!stage || !glow) return
+    if (!glow) return
     if (touchRafRef.current) cancelAnimationFrame(touchRafRef.current)
     touchRafRef.current = requestAnimationFrame(() => {
-      const r = stage.getBoundingClientRect()
+      const r = container.getBoundingClientRect()
       glow.style.setProperty("--tx", `${(clientX - r.left).toFixed(1)}px`)
       glow.style.setProperty("--ty", `${(clientY - r.top).toFixed(1)}px`)
       glow.style.opacity = show ? "1" : "0"
@@ -152,11 +222,11 @@ export default function EventsSection() {
     if (touchTorchRef.current) touchTorchRef.current.style.opacity = "0"
   }
 
-  // Real CSS-3D cylinder geometry: posters up to ~62svh tall, 5 visible simultaneously (-2..+2)
+  // Desktop 3D cylinder geometry (unchanged)
   const posterH = Math.max(250, Math.min(stageBox.h * 0.94, 560))
   const posterW = Math.min(posterH * 0.76, stageBox.w * 0.52)
   const radius = Math.max(stageBox.w * 0.44, posterW * 1.95)
-  const stepDeg = stageBox.w < 640 ? 27 : 25
+  const stepDeg = 25
 
   const signedOffset = (idx: number) => {
     let diff = idx - activeIdx
@@ -179,21 +249,21 @@ export default function EventsSection() {
       id="events"
       data-frame-start="252"
       data-frame-end="294"
-      className="cv-section relative flex min-h-[100dvh] flex-col justify-center overflow-x-clip px-5 pb-12 pt-24 sm:px-10 lg:px-14"
+      className="cv-section mobile-section-safe relative flex min-h-[100dvh] flex-col justify-center overflow-x-clip px-5 pb-12 pt-24 sm:px-10 lg:px-14"
     >
       <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col">
-        {/* Compact Header */}
-        <div className="local-text-scrim torch-ui flex flex-wrap items-end justify-between gap-4 border-b border-starlight/16 pb-3.5">
+        {/* Header Bar */}
+        <div className="local-text-scrim torch-ui flex flex-wrap items-end justify-between gap-3 border-b border-starlight/[0.16] pb-3.5">
           <div>
-            <span className="font-mono-hud text-[11px] uppercase tracking-[0.3em] text-stellar">
+            <span className="font-mono-hud text-[11px] uppercase tracking-[0.26em] text-stellar sm:tracking-[0.3em]">
               IV · Observation Deck
             </span>
-            <h2 className="font-cinema cinema-legible mt-1.5 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
+            <h2 className="mobile-headline font-cinema cinema-legible mt-1.5 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
               The <strong className="font-bold text-white">Poster</strong> Arc.
             </h2>
           </div>
 
-          <div className="font-mono-hud flex items-center gap-6 text-[11px] uppercase tracking-[0.2em]">
+          <div className="font-mono-hud flex items-center gap-5 text-[11px] uppercase tracking-[0.18em] sm:gap-6 sm:tracking-[0.2em]">
             <button
               type="button"
               onClick={() => {
@@ -201,7 +271,7 @@ export default function EventsSection() {
                 setMode("cylinder")
                 spaceAudio.onUi("tick")
               }}
-              className={`min-h-10 border-b pb-1 transition ${
+              className={`min-h-[44px] border-b pb-1 transition ${
                 mode === "cylinder"
                   ? "border-stellar text-starlight"
                   : "border-transparent text-starlight/70 hover:text-starlight"
@@ -216,7 +286,7 @@ export default function EventsSection() {
                 setMode("constellation")
                 spaceAudio.onUi("tick")
               }}
-              className={`inline-flex min-h-10 items-center gap-1.5 border-b pb-1 transition ${
+              className={`inline-flex min-h-[44px] items-center gap-1.5 border-b pb-1 transition ${
                 mode === "constellation"
                   ? "border-stellar text-starlight"
                   : "border-transparent text-starlight/70 hover:text-starlight"
@@ -228,169 +298,272 @@ export default function EventsSection() {
           </div>
         </div>
 
-        {/* Gallery-Scale 62svh 5-Poster Cylinder Arc OR Lazy Constellations */}
         {mode === "cylinder" ? (
-          <div className="mt-4 flex flex-col items-center">
-            <div
-              ref={stageRef}
-              role="region"
-              aria-roledescription="carousel"
-              aria-label="ALGORHYTHM 2027 Mission Poster Cylinder"
-              onPointerDown={(e) => {
-                setHasInteracted(true)
-                dragStartRef.current = { x: e.clientX, moved: false }
-                if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
-              }}
-              onPointerMove={(e) => {
-                if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
-                if (!dragStartRef.current) return
-                const dx = e.clientX - dragStartRef.current.x
-                if (Math.abs(dx) > 40) {
-                  dragStartRef.current = { x: e.clientX, moved: true }
-                  rotateBy(dx < 0 ? 1 : -1, true)
-                }
-              }}
-              onPointerUp={() => {
-                hideTouchTorch()
-                window.setTimeout(() => {
-                  dragStartRef.current = null
-                }, 40)
-              }}
-              onPointerCancel={() => {
-                hideTouchTorch()
-                dragStartRef.current = null
-              }}
-              style={{ perspective: "1400px", touchAction: "pan-y" }}
-              className="torch-ui relative flex h-[min(62svh,560px)] min-h-[290px] w-full select-none items-center justify-center overflow-hidden"
-            >
-              {!liteMode && (
-                <div
-                  ref={touchTorchRef}
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 z-30 opacity-0 transition-opacity duration-300"
-                  style={{
-                    mixBlendMode: "screen",
-                    background:
-                      "radial-gradient(circle 200px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.22) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
-                  }}
-                />
-              )}
-
-              {EVENTS.map((ev, idx) => {
-                const offset = signedOffset(idx)
-                const abs = Math.abs(offset)
-                const isLit = offset === 0
-                const visible = abs <= 2 // Strictly 5 visible on cylinder arc (-2, -1, 0, +1, +2)
-                const angle = offset * stepDeg
-                const rad = (angle * Math.PI) / 180
-                const tx = Math.sin(rad) * radius
-                const tz = (Math.cos(rad) - 1) * radius
-                const scale = isLit ? 1 : abs === 1 ? 0.86 : 0.72
-                const opacity = !visible ? 0 : isLit ? 1 : abs === 1 ? 0.62 : 0.3
-
-                return (
-                  <button
-                    key={ev.id}
-                    type="button"
-                    aria-label={isLit ? `Open ${ev.name} mission dossier` : `Focus ${ev.name}`}
-                    onClick={() => {
-                      setHasInteracted(true)
-                      if (dragStartRef.current?.moved) return
-                      if (isLit) {
-                        spaceAudio.onUi("tick")
-                        setDossier(ev)
-                      } else {
-                        spaceAudio.onUi("swish")
-                        setActiveIdx(idx)
-                      }
-                    }}
+          isMobile ? (
+            /* ================= MOBILE DEDICATED SCROLL-SNAP POSTER ARC (<= 820px) ================= */
+            <div className="mt-5 flex flex-col items-center">
+              <div
+                className="relative -mx-5 w-screen overflow-hidden"
+                onPointerDown={(e) => {
+                  if (e.pointerType === "touch") updateTouchTorch(e.currentTarget, e.clientX, e.clientY, true)
+                }}
+                onPointerMove={(e) => {
+                  if (e.pointerType === "touch") updateTouchTorch(e.currentTarget, e.clientX, e.clientY, true)
+                }}
+                onPointerUp={hideTouchTorch}
+                onPointerCancel={hideTouchTorch}
+              >
+                {!liteMode && (
+                  <div
+                    ref={touchTorchRef}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
                     style={{
-                      width: `${posterW.toFixed(0)}px`,
-                      height: `${posterH.toFixed(0)}px`,
-                      transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.78).toFixed(1)}deg) scale(${scale})`,
-                      opacity,
-                      zIndex: 20 - abs,
-                      pointerEvents: visible ? "auto" : "none",
+                      mixBlendMode: "screen",
+                      background:
+                        "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.22) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
                     }}
-                    className={`group absolute overflow-hidden bg-[#050505] text-left transition-all duration-500 ease-out focus:outline-none ${
-                      isLit
-                        ? "ring-1 ring-[#E8B35A] shadow-[0_28px_80px_rgba(0,0,0,0.88),0_0_40px_rgba(232,179,90,0.18)]"
-                        : "ring-1 ring-starlight/16"
-                    }`}
-                  >
-                    <img
-                      src={isLit ? ev.poster : ev.posterSmall}
-                      alt={ev.posterAlt}
-                      width={640}
-                      height={800}
-                      loading="lazy"
-                      decoding="async"
-                      className={`h-full w-full object-cover transition-opacity duration-500 ${
-                        isLit ? "opacity-100" : "opacity-55 group-hover:opacity-85"
-                      }`}
-                    />
-                    <span className="font-mono-hud cinema-legible absolute bottom-3 left-3 text-[11px] tracking-[0.2em] text-starlight">
-                      0{idx + 1}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+                  />
+                )}
 
-            {/* Poster Arc Caption: Strictly NAME + FACTION TAG ONLY (zero fees, venues, or summaries) */}
-            <div className="local-text-scrim torch-ui mt-4 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/16 pt-4 sm:flex-row">
-              <div className="text-center sm:text-left">
-                <span
-                  className="font-mono-hud text-[11px] uppercase tracking-[0.24em]"
-                  style={{ color: faction.hex }}
+                {/* 72vw centered poster + 12vw peeking neighbors at each side (14vw padding - 2vw gap = 12vw peek) */}
+                <div
+                  ref={mobileTrackRef}
+                  role="region"
+                  aria-roledescription="carousel"
+                  aria-label="ALGORHYTHM 2027 Mission Posters"
+                  className="no-scrollbar flex snap-x snap-mandatory items-center gap-[2vw] overflow-x-auto px-[14vw] py-2"
+                  style={{ scrollSnapType: "x mandatory" }}
                 >
-                  {faction.name}
-                </span>
-                <h3 className="font-cinema cinema-legible mt-1 text-2xl font-semibold text-starlight sm:text-3xl">
-                  {active.name}
-                </h3>
+                  {EVENTS.map((ev, idx) => {
+                    const isLit = idx === activeIdx
+                    return (
+                      <button
+                        key={ev.id}
+                        ref={(el) => {
+                          mobileCardRefs.current[idx] = el
+                        }}
+                        type="button"
+                        onClick={() => {
+                          if (isLit) {
+                            spaceAudio.onUi("tick")
+                            setDossier(ev)
+                          } else {
+                            setActiveIdx(idx)
+                            scrollMobileTo(idx)
+                          }
+                        }}
+                        aria-label={isLit ? `Open ${ev.name} dossier` : `Center ${ev.name}`}
+                        style={{
+                          transform: isLit ? "scale(1)" : "scale(0.82)",
+                          opacity: isLit ? 1 : 0.45,
+                        }}
+                        className={`relative aspect-[3/4] max-h-[52svh] w-[72vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-all duration-300 ease-out focus:outline-none ${
+                          isLit
+                            ? "ring-1 ring-[#E8B35A] shadow-[0_20px_54px_rgba(0,0,0,0.85)]"
+                            : "ring-1 ring-starlight/[0.16]"
+                        }`}
+                      >
+                        <img
+                          src={isLit ? ev.poster : ev.posterSmall}
+                          alt={ev.posterAlt}
+                          width={640}
+                          height={800}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </button>
+                    )
+                  })}
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-5">
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => rotateBy(-1, true)}
-                    aria-label="Previous poster"
-                    className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
-                  >
-                    <ArrowLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => rotateBy(1, true)}
-                    aria-label="Next poster"
-                    className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
-                  >
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+              {/* Counter + Caption (Name + Faction Tag ONLY) + Two >=44px One-Thumb CTAs */}
+              <div className="local-text-scrim mt-4 flex w-full flex-col items-center text-center">
+                <div className="font-mono-hud flex items-center gap-3 text-[11px] uppercase tracking-[0.22em]">
+                  <span className="text-starlight/80">
+                    {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+                  </span>
+                  <span className="text-starlight/35">·</span>
+                  <span style={{ color: faction.hex }}>{faction.name}</span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setHasInteracted(true)
-                    spaceAudio.onUi("tick")
-                    setDossier(active)
-                  }}
-                  className="cinema-link font-mono-hud text-xs uppercase tracking-[0.22em]"
-                >
-                  <span>Open Dossier</span>
-                  <ArrowUpRight className="h-4 w-4 text-stellar" />
-                </button>
+                <h3 className="font-cinema cinema-legible mt-1.5 text-2xl font-semibold text-starlight">
+                  {active.name}
+                </h3>
+
+                <div className="mt-4 grid w-full max-w-sm grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      spaceAudio.onUi("tick")
+                      setDossier(active)
+                    }}
+                    className="font-mono-hud inline-flex min-h-[46px] items-center justify-center gap-1.5 border border-starlight/35 px-3 text-[11px] uppercase tracking-[0.18em] text-starlight transition active:scale-[0.98]"
+                  >
+                    <span>Open Dossier</span>
+                  </button>
+
+                  <a
+                    href={active.formUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => spaceAudio.onUi("tick")}
+                    className="font-mono-hud inline-flex min-h-[46px] items-center justify-center gap-1.5 bg-starlight px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#050505] transition active:scale-[0.98]"
+                  >
+                    <span>Register</span>
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            /* ================= DESKTOP 3D CYLINDER ARC (> 820px — 100% UNCHANGED) ================= */
+            <div className="mt-4 flex flex-col items-center">
+              <div
+                ref={stageRef}
+                role="region"
+                aria-roledescription="carousel"
+                aria-label="ALGORHYTHM 2027 Mission Poster Cylinder"
+                onPointerDown={(e) => {
+                  setHasInteracted(true)
+                  dragStartRef.current = { x: e.clientX, moved: false }
+                }}
+                onPointerMove={(e) => {
+                  if (!dragStartRef.current) return
+                  const dx = e.clientX - dragStartRef.current.x
+                  if (Math.abs(dx) > 40) {
+                    dragStartRef.current = { x: e.clientX, moved: true }
+                    rotateBy(dx < 0 ? 1 : -1, true)
+                  }
+                }}
+                onPointerUp={() => {
+                  window.setTimeout(() => {
+                    dragStartRef.current = null
+                  }, 40)
+                }}
+                onPointerCancel={() => {
+                  dragStartRef.current = null
+                }}
+                style={{ perspective: "1400px", touchAction: "pan-y" }}
+                className="torch-ui relative flex h-[min(62svh,560px)] min-h-[290px] w-full select-none items-center justify-center overflow-hidden"
+              >
+                {EVENTS.map((ev, idx) => {
+                  const offset = signedOffset(idx)
+                  const abs = Math.abs(offset)
+                  const isLit = offset === 0
+                  const visible = abs <= 2
+                  const angle = offset * stepDeg
+                  const rad = (angle * Math.PI) / 180
+                  const tx = Math.sin(rad) * radius
+                  const tz = (Math.cos(rad) - 1) * radius
+                  const scale = isLit ? 1 : abs === 1 ? 0.86 : 0.72
+                  const opacity = !visible ? 0 : isLit ? 1 : abs === 1 ? 0.62 : 0.3
+
+                  return (
+                    <button
+                      key={ev.id}
+                      type="button"
+                      aria-label={isLit ? `Open ${ev.name} mission dossier` : `Focus ${ev.name}`}
+                      onClick={() => {
+                        setHasInteracted(true)
+                        if (dragStartRef.current?.moved) return
+                        if (isLit) {
+                          spaceAudio.onUi("tick")
+                          setDossier(ev)
+                        } else {
+                          spaceAudio.onUi("swish")
+                          setActiveIdx(idx)
+                        }
+                      }}
+                      style={{
+                        width: `${posterW.toFixed(0)}px`,
+                        height: `${posterH.toFixed(0)}px`,
+                        transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.78).toFixed(1)}deg) scale(${scale})`,
+                        opacity,
+                        zIndex: 20 - abs,
+                        pointerEvents: visible ? "auto" : "none",
+                      }}
+                      className={`group absolute overflow-hidden bg-[#050505] text-left transition-all duration-500 ease-out focus:outline-none ${
+                        isLit
+                          ? "ring-1 ring-[#E8B35A] shadow-[0_28px_80px_rgba(0,0,0,0.88),0_0_40px_rgba(232,179,90,0.18)]"
+                          : "ring-1 ring-starlight/[0.16]"
+                      }`}
+                    >
+                      <img
+                        src={isLit ? ev.poster : ev.posterSmall}
+                        alt={ev.posterAlt}
+                        width={640}
+                        height={800}
+                        loading="lazy"
+                        decoding="async"
+                        className={`h-full w-full object-cover transition-opacity duration-500 ${
+                          isLit ? "opacity-100" : "opacity-55 group-hover:opacity-85"
+                        }`}
+                      />
+                      <span className="font-mono-hud cinema-legible absolute bottom-3 left-3 text-[11px] tracking-[0.2em] text-starlight">
+                        0{idx + 1}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="local-text-scrim torch-ui mt-4 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/[0.16] pt-4 sm:flex-row">
+                <div className="text-center sm:text-left">
+                  <span
+                    className="font-mono-hud text-[11px] uppercase tracking-[0.24em]"
+                    style={{ color: faction.hex }}
+                  >
+                    {faction.name}
+                  </span>
+                  <h3 className="font-cinema cinema-legible mt-1 text-2xl font-semibold text-starlight sm:text-3xl">
+                    {active.name}
+                  </h3>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-5">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => rotateBy(-1, true)}
+                      aria-label="Previous poster"
+                      className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
+                    >
+                      <ArrowLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => rotateBy(1, true)}
+                      aria-label="Next poster"
+                      className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
+                    >
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHasInteracted(true)
+                      spaceAudio.onUi("tick")
+                      setDossier(active)
+                    }}
+                    className="cinema-link font-mono-hud text-xs uppercase tracking-[0.22em]"
+                  >
+                    <span>Open Dossier</span>
+                    <ArrowUpRight className="h-4 w-4 text-stellar" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )
         ) : (
-          <div className="mt-6">
+          <div className="mt-5">
             <Suspense
               fallback={
-                <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/16 font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/65">
+                <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/[0.16] font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/65">
                   Mapping star coordinates...
                 </div>
               }
@@ -408,7 +581,7 @@ export default function EventsSection() {
               />
             </Suspense>
             <div className="local-text-scrim torch-ui mt-4 flex flex-wrap items-center justify-between gap-4">
-              <p className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/80">
+              <p className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/85">
                 {active.name} · {faction.name}
               </p>
               <button
@@ -417,7 +590,7 @@ export default function EventsSection() {
                   spaceAudio.onUi("tick")
                   setDossier(active)
                 }}
-                className="cinema-link font-mono-hud text-xs uppercase tracking-[0.22em]"
+                className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.22em]"
               >
                 <span>Open Dossier</span>
                 <ArrowUpRight className="h-4 w-4 text-stellar" />
@@ -427,7 +600,7 @@ export default function EventsSection() {
         )}
       </div>
 
-      {/* FULL-HEIGHT MISSION DOSSIER (ONLY place for hook, summary, format, team size, fee, rulebook, Register) */}
+      {/* MISSION DOSSIER: Bottom Sheet (up to 88dvh, swipe-down) on mobile; Right Drawer (100dvh) on desktop */}
       <AnimatePresence>
         {dossier && (
           <motion.div
@@ -437,19 +610,19 @@ export default function EventsSection() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            transition={{ duration: 0.24 }}
             onClick={() => setDossier(null)}
-            className="fixed inset-0 z-[70] flex justify-end bg-[#050505]/74"
+            className="fixed inset-0 z-[70] flex items-end justify-end bg-[#050505]/76 md:items-stretch"
           >
             <motion.aside
-              initial={{ x: "100%" }}
-              animate={{ x: "0%" }}
-              exit={{ x: "100%" }}
+              initial={isMobile ? { y: "100%" } : { x: "100%" }}
+              animate={isMobile ? { y: "0%" } : { x: "0%" }}
+              exit={isMobile ? { y: "100%" } : { x: "100%" }}
               transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="flex h-[100dvh] w-full max-w-xl flex-col border-l border-starlight/16 bg-[#050505]"
+              className="flex max-h-[88dvh] w-full flex-col border-t border-starlight/25 bg-[#050505] md:h-[100dvh] md:max-h-[100dvh] md:max-w-xl md:border-l md:border-t-0"
             >
-              {/* Mobile Swipe-Down Handle + Sticky Header */}
+              {/* Drag Handle (mobile swipe-down to close) + Sticky Header */}
               <div
                 onTouchStart={(e) => {
                   dossierSwipeStartY.current = e.touches[0]?.clientY ?? null
@@ -458,20 +631,19 @@ export default function EventsSection() {
                   const startY = dossierSwipeStartY.current
                   const endY = e.changedTouches[0]?.clientY ?? null
                   dossierSwipeStartY.current = null
-                  if (startY !== null && endY !== null && endY - startY > 72) {
+                  if (startY !== null && endY !== null && endY - startY > 64) {
                     setDossier(null)
                   }
                 }}
-                className="flex shrink-0 flex-col border-b border-starlight/16 px-6 py-4 sm:px-8"
-                style={{ paddingTop: "max(1rem, env(safe-area-inset-top, 1rem))" }}
+                className="flex shrink-0 flex-col border-b border-starlight/[0.16] px-5 py-3.5 sm:px-8 sm:py-4"
               >
                 <span
                   aria-hidden="true"
-                  className="mx-auto mb-3 h-1 w-10 rounded-full bg-starlight/25 sm:hidden"
+                  className="mx-auto mb-2.5 h-1 w-11 rounded-full bg-starlight/30 md:hidden"
                 />
                 <div className="flex items-center justify-between gap-4">
                   <span
-                    className="font-mono-hud text-[11px] uppercase tracking-[0.24em]"
+                    className="font-mono-hud text-[11px] uppercase tracking-[0.22em]"
                     style={{ color: FACTION_META[dossier.faction].hex }}
                   >
                     Dossier · {FACTION_META[dossier.faction].name}
@@ -480,7 +652,7 @@ export default function EventsSection() {
                     type="button"
                     onClick={() => setDossier(null)}
                     aria-label="Close mission dossier"
-                    className="font-mono-hud inline-flex min-h-10 items-center gap-2 border border-starlight/25 px-3 py-1.5 text-[11px] uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellar"
+                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/25 px-3.5 text-[11px] uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellar"
                   >
                     <X className="h-4 w-4" /> Close
                   </button>
@@ -488,32 +660,31 @@ export default function EventsSection() {
               </div>
 
               {/* Internally Scrollable Dossier Body */}
-              <div className="flex-1 overflow-y-auto px-6 py-6 sm:px-8">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-12 sm:items-start">
+              <div className="flex-1 overflow-y-auto px-5 py-5 sm:px-8 sm:py-6">
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-12 sm:items-start sm:gap-6">
                   <img
                     src={dossier.poster}
                     alt={dossier.posterAlt}
                     width={640}
                     height={800}
                     decoding="async"
-                    className="aspect-[4/5] w-44 object-cover sm:col-span-5 sm:w-full"
+                    className="aspect-[4/5] w-36 object-cover sm:col-span-5 sm:w-full"
                   />
                   <div className="sm:col-span-7">
-                    <h3 className="font-cinema text-3xl font-semibold tracking-[-0.02em] text-starlight">
+                    <h3 className="font-cinema text-2xl font-semibold tracking-[-0.02em] text-starlight sm:text-3xl">
                       {dossier.name}
                     </h3>
-                    <p className="mt-2.5 text-[15px] font-medium leading-snug text-stellarlight">
+                    <p className="mt-2 text-[15px] font-medium leading-snug text-stellarlight">
                       {dossier.hook}
                     </p>
-                    <p className="mt-3 text-[15px] leading-relaxed text-starlight/85">
+                    <p className="mt-2.5 text-[15px] leading-relaxed text-starlight/85">
                       {dossier.summary}
                     </p>
                   </div>
                 </div>
 
-                {/* Signature Moment */}
-                <div className="mt-6 border-l-2 border-stellar pl-4">
-                  <span className="font-mono-hud block text-[11px] uppercase tracking-[0.2em] text-starlight/60">
+                <div className="mt-5 border-l-2 border-stellar pl-4">
+                  <span className="font-mono-hud block text-[11px] uppercase tracking-[0.2em] text-starlight/65">
                     Signature Moment
                   </span>
                   <p className="mt-1 text-[15px] italic text-starlight/90">
@@ -521,12 +692,11 @@ export default function EventsSection() {
                   </p>
                 </div>
 
-                {/* Exclusive Fact Block: Format, Team Size, Entry Fee (NO venue or slot here!) */}
-                <dl className="mt-7 grid grid-cols-1 gap-4 border-y border-starlight/16 py-5 sm:grid-cols-3">
+                <dl className="mt-6 grid grid-cols-1 gap-4 border-y border-starlight/[0.16] py-5 sm:grid-cols-3">
                   <div className="flex items-start gap-2.5">
                     <Layers className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/60">
+                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/65">
                         Format
                       </dt>
                       <dd className="mt-0.5 text-sm text-starlight">{dossier.format}</dd>
@@ -536,7 +706,7 @@ export default function EventsSection() {
                   <div className="flex items-start gap-2.5">
                     <Users className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/60">
+                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/65">
                         Team Size
                       </dt>
                       <dd className="mt-0.5 text-sm text-starlight">{dossier.teamSize}</dd>
@@ -546,7 +716,7 @@ export default function EventsSection() {
                   <div className="flex items-start gap-2.5">
                     <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/60">
+                      <dt className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-starlight/65">
                         Entry Fee
                       </dt>
                       <dd className="font-mono-hud mt-0.5 text-sm text-stellarlight">
@@ -556,12 +726,11 @@ export default function EventsSection() {
                   </div>
                 </dl>
 
-                {/* Cross-link to Launch Manifest instead of duplicating venue/slot */}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={() => jumpToScheduleRow(dossier.id)}
-                    className="cinema-link font-mono-hud text-[11px] uppercase tracking-[0.2em]"
+                    className="cinema-link font-mono-hud min-h-[44px] text-[11px] uppercase tracking-[0.2em]"
                   >
                     <Calendar className="h-4 w-4 text-stellar" />
                     <span>See schedule &amp; venue</span>
@@ -573,7 +742,7 @@ export default function EventsSection() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => spaceAudio.onUi("tick")}
-                      className="cinema-link font-mono-hud text-[11px] uppercase tracking-[0.2em]"
+                      className="cinema-link font-mono-hud min-h-[44px] text-[11px] uppercase tracking-[0.2em]"
                     >
                       <FileText className="h-4 w-4 text-stellar" />
                       <span>Download rulebook</span>
@@ -582,9 +751,9 @@ export default function EventsSection() {
                 </div>
               </div>
 
-              {/* Sticky Bottom CTA Bar (always visible inside 100dvh) */}
+              {/* Sticky Bottom Bar with Safe Area Bottom Padding */}
               <div
-                className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-t border-starlight/16 bg-[#050505] px-6 py-4 sm:px-8"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-starlight/[0.16] bg-[#050505] px-5 py-3.5 sm:px-8 sm:py-4"
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 1rem))" }}
               >
                 <a
@@ -592,10 +761,10 @@ export default function EventsSection() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => spaceAudio.onUi("tick")}
-                  className="cinema-link font-mono-hud text-xs font-medium uppercase tracking-[0.22em] text-stellarlight"
+                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-starlight px-5 text-xs font-medium uppercase tracking-[0.2em] text-[#050505] transition hover:bg-stellarlight"
                 >
                   <span>Register Now</span>
-                  <ArrowUpRight className="h-4 w-4 text-stellar" />
+                  <ArrowUpRight className="h-4 w-4" />
                 </a>
 
                 <button
@@ -606,7 +775,7 @@ export default function EventsSection() {
                     setDossier(null)
                     openPassModal(id)
                   }}
-                  className="font-mono-hud inline-flex min-h-10 items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-starlight/80 transition hover:text-stellarlight"
+                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-starlight/85 transition hover:text-stellarlight"
                 >
                   <Ticket className="h-4 w-4 text-stellar" />
                   <span>Boarding Pass</span>

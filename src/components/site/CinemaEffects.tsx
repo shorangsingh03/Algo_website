@@ -4,18 +4,37 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 const DustCanvas = lazy(() => import("@/components/site/DustCanvas"))
 
+function checkFinePointer(): boolean {
+  if (typeof window === "undefined") return false
+  const fine = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false
+  const coarse = window.matchMedia?.("(pointer: coarse), (hover: none)").matches ?? false
+  return fine && !coarse
+}
+
 export default function CinemaEffects() {
   const { liteMode, torchOn } = useSiteExperience()
   const [letterbox, setLetterbox] = useState(false)
   const [seamFlare, setSeamFlare] = useState(false)
-  const [isFinePointer, setIsFinePointer] = useState(false)
+  const [isFinePointer, setIsFinePointer] = useState<boolean>(() => checkFinePointer())
+  const [isMobileWidth, setIsMobileWidth] = useState<boolean>(
+    () => typeof window !== "undefined" && window.innerWidth <= 820,
+  )
 
   useEffect(() => {
     const mq = window.matchMedia?.("(hover: hover) and (pointer: fine)")
-    const update = () => setIsFinePointer(Boolean(mq?.matches))
-    update()
-    mq?.addEventListener?.("change", update)
-    return () => mq?.removeEventListener?.("change", update)
+    const onResize = () => {
+      setIsFinePointer(checkFinePointer())
+      setIsMobileWidth(window.innerWidth <= 820)
+    }
+    onResize()
+    mq?.addEventListener?.("change", onResize)
+    window.addEventListener("resize", onResize, { passive: true })
+    window.addEventListener("orientationchange", onResize, { passive: true })
+    return () => {
+      mq?.removeEventListener?.("change", onResize)
+      window.removeEventListener("resize", onResize)
+      window.removeEventListener("orientationchange", onResize)
+    }
   }, [])
 
   useEffect(() => {
@@ -25,7 +44,7 @@ export default function CinemaEffects() {
     })
   }, [])
 
-  // RAF-driven --mx / --my CSS variables for additive Torch (desktop fine pointers only, zero React re-renders)
+  // RAF-driven --mx / --my CSS variables for additive Torch (strictly desktop fine pointers)
   useEffect(() => {
     if (liteMode || !torchOn || !isFinePointer) return
 
@@ -36,6 +55,7 @@ export default function CinemaEffects() {
     let rafId = 0
 
     const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
       targetX = e.clientX
       targetY = e.clientY
     }
@@ -61,6 +81,9 @@ export default function CinemaEffects() {
 
   return (
     <>
+      {/* Mobile-only 72px top fade curtain so scrolling text fades cleanly before reaching fixed nav */}
+      <div aria-hidden="true" className="mobile-top-fade" />
+
       {/* Beat-Reactive Warm Screen Glow (strictly opacity 0..0.10, screen blend, off in Lite Mode) */}
       {!liteMode && (
         <div
@@ -76,7 +99,7 @@ export default function CinemaEffects() {
         </Suspense>
       )}
 
-      {/* Additive Torch Glow on footage scenes — screen blend only, NEVER grey or black */}
+      {/* Additive Torch Glow on footage scenes — desktop fine pointers ONLY */}
       {!liteMode && torchOn && isFinePointer && (
         <div
           aria-hidden="true"
@@ -110,8 +133,8 @@ export default function CinemaEffects() {
         />
       )}
 
-      {/* 2.39:1 Cinema Letterbox Bars (transform only, disabled in Lite Mode) */}
-      {!liteMode && (
+      {/* 2.39:1 Cinema Letterbox Bars — desktop only (disabled below 820px width) */}
+      {!liteMode && !isMobileWidth && (
         <>
           <div
             aria-hidden="true"
