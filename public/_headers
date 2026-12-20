@@ -7,6 +7,9 @@
 /frames-film-portrait/*
   Cache-Control: public, max-age=31536000, immutable
 
+/frames-film-portrait-lite/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /audio/*
   Cache-Control: public, max-age=31536000, immutable
 
@@ -14,6 +17,9 @@
   Cache-Control: public, max-age=31536000, immutable
 
 /gallery/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/fonts/*
   Cache-Control: public, max-age=31536000, immutable
 
 /assets/*

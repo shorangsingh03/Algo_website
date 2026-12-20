@@ -2,11 +2,12 @@ import { useEffect, useRef, useState } from "react"
 import { MEDIA_CONFIG, SCENE_GRADES, type SceneKey } from "@/config/media"
 import {
   HERO_INTRO_END_FRAME,
-  LANDSCAPE,
-  PORTRAIT,
+  KEYFRAME_INDICES,
   STORY_SECTORS,
+  activeSet,
   emitFrameTelemetry,
   frameUrl,
+  getFocusXForFrame,
   getSceneGradeForFrame,
   getSectorForFrame,
   isPortraitViewport,
@@ -71,6 +72,7 @@ self.onmessage = (event) => {
 
 export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const { liteMode } = useSiteExperience()
+  const wrapperRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneLiftRef = useRef<HTMLDivElement>(null)
   const progressBarRef = useRef<HTMLDivElement>(null)
@@ -79,39 +81,66 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const [activeRoman, setActiveRoman] = useState("I")
   const ignitedRef = useRef(ignited)
   const introStartMsRef = useRef<number | null>(null)
+  const wakeRef = useRef<(() => void) | null>(null)
 
   const [ready, setReady] = useState(false)
   const [impactShake, setImpactShake] = useState(false)
-  const [portrait, setPortrait] = useState<boolean>(() => isPortraitViewport())
+  const [setId, setSetId] = useState<FrameSet["id"]>(() => activeSet(liteMode).id)
 
   useEffect(() => {
     ignitedRef.current = ignited
     if (ignited && introStartMsRef.current === null) {
-      // Crossfade into frames 0 -> 54 synced with the 2.8s ENTER bloom
       introStartMsRef.current = performance.now()
     }
+    wakeRef.current?.()
   }, [ignited])
 
+  // Switch portrait / portrait-lite / landscape on orientationchange WITHOUT losing scroll position
   useEffect(() => {
-    const onResize = () => setPortrait(isPortraitViewport())
-    window.addEventListener("resize", onResize, { passive: true })
-    window.addEventListener("orientationchange", onResize, { passive: true })
-    return () => {
-      window.removeEventListener("resize", onResize)
-      window.removeEventListener("orientationchange", onResize)
+    const updateSetId = () => {
+      const next = activeSet(liteMode).id
+      setSetId((prev) => {
+        if (prev !== next) {
+          const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+          const ratio = clamp(window.scrollY / maxScroll, 0, 1)
+          window.requestAnimationFrame(() => {
+            window.requestAnimationFrame(() => {
+              const newMax = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+              window.scrollTo({ top: Math.round(ratio * newMax), behavior: "auto" })
+            })
+          })
+        }
+        return next
+      })
     }
-  }, [])
+
+    updateSetId()
+    window.addEventListener("orientationchange", updateSetId, { passive: true })
+    window.addEventListener("resize", updateSetId, { passive: true })
+    return () => {
+      window.removeEventListener("orientationchange", updateSetId)
+      window.removeEventListener("resize", updateSetId)
+    }
+  }, [liteMode])
 
   useEffect(() => {
+    const wrapper = wrapperRef.current
     const canvas = canvasRef.current
     const ctx = canvas?.getContext("2d", { alpha: false })
-    if (!canvas || !ctx) return
+    if (!wrapper || !canvas || !ctx) return
 
-    const set: FrameSet = portrait ? PORTRAIT : LANDSCAPE
+    const set: FrameSet = activeSet(liteMode)
     const count = set.count
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    const isMobile = portrait || window.innerWidth < 820
-    const dprCap = liteMode ? 1.0 : isMobile ? 1.5 : 2.0
+    const isTouchOrMobile =
+      isPortraitViewport() ||
+      window.innerWidth <= 820 ||
+      (window.matchMedia?.("(pointer: coarse)").matches ?? false)
+    const dprCap = isTouchOrMobile ? 1.5 : 2.0
+
+    const keyframeSet = new Set<number>(
+      KEYFRAME_INDICES.map((k) => (liteMode ? k & ~1 : k)),
+    )
 
     let cancelled = false
     let targetFrame = 0
@@ -122,9 +151,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let lastImpact = false
     let needsDraw = false
     let requested = -1
+    let scrollDir = 1
+    let lastScrollY = window.scrollY
     let firstFrame = false
     let lastDrawnBitmap: ImageBitmap | null = null
     let segments: AnchorSegment[] = []
+    let lastCanvasCssW = 0
+    let lastCanvasCssH = 0
 
     const frames = new Map<number, ImageBitmap>()
 
@@ -136,6 +169,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     } catch {
       worker = null
     }
+
+    const wake = () => {
+      if (!cancelled && !document.hidden && !rafId) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+    wakeRef.current = wake
 
     const store = (index: number, bitmap: ImageBitmap) => {
       if (cancelled) {
@@ -150,6 +190,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         firstFrame = true
         setReady(true)
       }
+      wake()
     }
 
     if (worker) {
@@ -168,18 +209,38 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         .catch(() => {})
     }
 
-    const sizeCanvas = () => {
+    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide -> zero black strips)
+    const sizeCanvas = (force = false) => {
+      const rect = wrapper.getBoundingClientRect()
+      const cssW = Math.max(1, Math.round(rect.width || window.innerWidth))
+      const cssH = Math.max(1, Math.round(rect.height || window.innerHeight))
+
+      if (
+        !force &&
+        lastCanvasCssW > 0 &&
+        cssW === lastCanvasCssW &&
+        Math.abs(cssH - lastCanvasCssH) < 140
+      ) {
+        return
+      }
+
+      lastCanvasCssW = cssW
+      lastCanvasCssH = cssH
+
       const dpr = Math.min(window.devicePixelRatio || 1, dprCap)
-      const rect = canvas.getBoundingClientRect()
-      const width = Math.max(1, Math.round((rect.width || window.innerWidth) * dpr))
-      const height = Math.max(1, Math.round((rect.height || window.innerHeight) * dpr))
+      const width = Math.max(1, Math.round(cssW * dpr))
+      const height = Math.max(1, Math.round(cssH * dpr))
+
       if (canvas.width !== width || canvas.height !== height) {
         canvas.width = width
         canvas.height = height
-        ctx.fillStyle = "#050505"
-        ctx.fillRect(0, 0, width, height)
+        if (!lastDrawnBitmap) {
+          ctx.fillStyle = "#050505"
+          ctx.fillRect(0, 0, width, height)
+        }
         drawn = -1
         needsDraw = true
+        draw()
       }
     }
 
@@ -202,46 +263,54 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         .sort((a, b) => a.top - b.top)
     }
 
-    const computeScrollFrame = (): number => {
+    const computeScrollFrame = (): { frame: number; introActive: boolean } => {
       const vh = window.innerHeight
       const scrollY = window.scrollY
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh)
 
-      // Opening sequence: plays frames 0 -> 54 smoothly after ENTER click
       if (scrollY < 16) {
-        if (!ignitedRef.current) return 0
-        if (reduceMotion) return HERO_INTRO_END_FRAME
+        if (!ignitedRef.current) return { frame: 0, introActive: false }
+        if (reduceMotion) return { frame: HERO_INTRO_END_FRAME, introActive: false }
         const elapsed = performance.now() - (introStartMsRef.current ?? performance.now())
-        // Wait 950ms for diffraction star + bloom to crest, then play 0 -> 54 over 1.85s
-        const t = clamp((elapsed - 950) / 1850, 0, 1)
+        const rawT = (elapsed - 950) / 1850
+        const t = clamp(rawT, 0, 1)
         const eased = 1 - Math.pow(1 - t, 2.2)
-        return eased * HERO_INTRO_END_FRAME
+        return { frame: eased * HERO_INTRO_END_FRAME, introActive: rawT < 1 }
       }
 
       if (segments.length === 0) {
-        return clamp(scrollY / maxScroll, 0, 1) * (count - 1)
+        return { frame: clamp(scrollY / maxScroll, 0, 1) * (count - 1), introActive: false }
       }
 
       const probe = scrollY + vh * 0.42
-      if (probe <= segments[0].top) return Math.max(HERO_INTRO_END_FRAME, segments[0].startFrame)
+      if (probe <= segments[0].top) {
+        return { frame: Math.max(HERO_INTRO_END_FRAME, segments[0].startFrame), introActive: false }
+      }
 
       for (let i = 0; i < segments.length; i++) {
         const seg = segments[i]
         if (probe >= seg.top && probe <= seg.bottom) {
           const localT = clamp((probe - seg.top) / Math.max(1, seg.bottom - seg.top), 0, 1)
-          const effectiveStart = i === 0 ? Math.max(seg.startFrame, HERO_INTRO_END_FRAME) : seg.startFrame
-          return effectiveStart + (seg.endFrame - effectiveStart) * localT
+          const effectiveStart =
+            i === 0 ? Math.max(seg.startFrame, HERO_INTRO_END_FRAME) : seg.startFrame
+          return {
+            frame: effectiveStart + (seg.endFrame - effectiveStart) * localT,
+            introActive: false,
+          }
         }
         if (i < segments.length - 1) {
           const next = segments[i + 1]
           if (probe > seg.bottom && probe < next.top) {
             const gapT = clamp((probe - seg.bottom) / Math.max(1, next.top - seg.bottom), 0, 1)
-            return seg.endFrame + (next.startFrame - seg.endFrame) * gapT
+            return {
+              frame: seg.endFrame + (next.startFrame - seg.endFrame) * gapT,
+              introActive: false,
+            }
           }
         }
       }
 
-      return segments[segments.length - 1].endFrame
+      return { frame: segments[segments.length - 1].endFrame, introActive: false }
     }
 
     const quantizeIndex = (raw: number): number => {
@@ -249,20 +318,33 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return liteMode ? clamped & ~1 : clamped
     }
 
+    // Velocity- & direction-aware prefetch (+40 ahead, -15 behind) + permanent 8 keyframes
     const requestWindow = (center: number) => {
       const step = liteMode ? 2 : 1
-      const ahead = liteMode ? 28 : 34
-      const behind = liteMode ? 12 : 16
+      const ahead = 40
+      const behind = 15
       const wanted: Array<{ index: number; cost: number }> = []
-      for (let offset = -behind; offset <= ahead; offset += step) {
-        const at = center + offset
-        if (at < 0 || at >= count || frames.has(at)) continue
-        const cost = offset < 0 ? -offset * 2.2 : offset
+      const seen = new Set<number>()
+
+      for (const kf of keyframeSet) {
+        if (!frames.has(kf)) {
+          seen.add(kf)
+          wanted.push({ index: kf, cost: Math.abs(kf - center) * 0.5 })
+        }
+      }
+
+      for (let d = -behind; d <= ahead; d += step) {
+        const at = center + d * scrollDir
+        if (at < 0 || at >= count || frames.has(at) || seen.has(at)) continue
+        seen.add(at)
+        const cost = d < 0 ? -d * 2.5 : d
         wanted.push({ index: at, cost })
       }
+
       wanted.sort((a, b) => a.cost - b.cost)
-      const list = wanted.slice(0, 44).map((item) => item.index)
+      const list = wanted.slice(0, 48).map((item) => item.index)
       if (list.length === 0) return
+
       if (worker) {
         worker.postMessage({
           base: new URL(set.base, window.location.href).href,
@@ -275,19 +357,26 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
+    // Strict <= 60 decoded bitmap cap (never evict permanent 8 keyframes or lastDrawnBitmap)
     const evict = (center: number) => {
-      const keep = liteMode ? 36 : isMobile ? 42 : 56
-      if (frames.size <= keep) return
-      const ordered = [...frames.keys()].sort((a, b) => Math.abs(a - center) - Math.abs(b - center))
-      for (const index of ordered.slice(keep)) {
-        const frame = frames.get(index)
-        if (frame && frame !== lastDrawnBitmap) {
-          frames.delete(index)
-          frame.close()
+      const maxTotal = liteMode ? 44 : 60
+      if (frames.size <= maxTotal) return
+      const evictable = [...frames.keys()]
+        .filter((idx) => !keyframeSet.has(idx) && frames.get(idx) !== lastDrawnBitmap)
+        .sort((a, b) => Math.abs(b - center) - Math.abs(a - center))
+
+      const toDrop = frames.size - maxTotal
+      for (let i = 0; i < Math.min(toDrop, evictable.length); i++) {
+        const idx = evictable[i]
+        const bmp = frames.get(idx)
+        if (bmp) {
+          frames.delete(idx)
+          bmp.close()
         }
       }
     }
 
+    // NEVER BLANK OR GREY: exact -> nearest decoded bitmap (incl. 8 keyframes) -> lastDrawnBitmap
     const findNearest = (index: number): ImageBitmap | null => {
       const exact = frames.get(index)
       if (exact) return exact
@@ -313,10 +402,19 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const iw = frame.width
       const ih = frame.height
       if (!cw || !ch || !iw || !ih) return
+
       const scale = Math.max(cw / iw, ch / ih)
+      const drawW = iw * scale
+      const drawH = ih * scale
+
+      const focusX =
+        set.id === "landscape" && isTouchOrMobile ? getFocusXForFrame(index) : 0.5
+      const ox = (cw - drawW) * focusX
+      const oy = (ch - drawH) * 0.5
+
       ctx.imageSmoothingEnabled = true
       ctx.imageSmoothingQuality = liteMode ? "low" : "medium"
-      ctx.drawImage(frame, (cw - iw * scale) * 0.5, (ch - ih * scale) * 0.5, iw * scale, ih * scale)
+      ctx.drawImage(frame, ox, oy, drawW, drawH)
       lastDrawnBitmap = frame
       drawn = index
     }
@@ -380,10 +478,21 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         rafId = 0
         return
       }
-      targetFrame = computeScrollFrame()
-      const gap = Math.abs(targetFrame - shownFrame)
+
+      const { frame: nextTarget, introActive } = computeScrollFrame()
+      targetFrame = nextTarget
+      const diff = targetFrame - shownFrame
+      const gap = Math.abs(diff)
       const factor = window.scrollY < 16 ? 0.18 : Math.min(0.28, 0.11 + (gap / count) * 1.8)
-      shownFrame += (targetFrame - shownFrame) * factor
+      let stepDelta = diff * factor
+
+      // Cap frame jump per rAF on phones so fast flicks glide cleanly instead of tearing
+      if (isTouchOrMobile && !introActive) {
+        const maxJump = 2.6
+        stepDelta = clamp(stepDelta, -maxJump, maxJump)
+      }
+
+      shownFrame += stepDelta
       if (Math.abs(targetFrame - shownFrame) < 0.03) shownFrame = targetFrame
 
       const velocity = Math.abs(shownFrame - prevShown)
@@ -399,13 +508,24 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         requestWindow(index)
         evict(index)
       }
-      rafId = requestAnimationFrame(tick)
-    }
 
-    const startLoop = () => {
-      if (!cancelled && !document.hidden && !rafId) {
+      // Stop rAF when settled & idle (battery + heat savings)
+      const settled =
+        !introActive && Math.abs(targetFrame - shownFrame) < 0.03 && velocity < 0.001 && !needsDraw
+      if (settled) {
+        rafId = 0
+      } else {
         rafId = requestAnimationFrame(tick)
       }
+    }
+
+    const onScroll = () => {
+      const y = window.scrollY
+      if (y !== lastScrollY) {
+        scrollDir = y >= lastScrollY ? 1 : -1
+        lastScrollY = y
+      }
+      wake()
     }
 
     const onVisibility = () => {
@@ -416,35 +536,49 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         }
       } else {
         needsDraw = true
-        startLoop()
+        wake()
       }
     }
 
-    sizeCanvas()
+    sizeCanvas(true)
     measureSegments()
 
-    const onResize = () => {
+    const wrapperObserver =
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            sizeCanvas(false)
+            wake()
+          })
+        : null
+    wrapperObserver?.observe(wrapper)
+
+    const bodyObserver =
+      typeof ResizeObserver === "function" ? new ResizeObserver(measureSegments) : null
+    bodyObserver?.observe(document.body)
+
+    const onWindowResize = () => {
       measureSegments()
-      sizeCanvas()
-      draw()
+      sizeCanvas(false)
+      wake()
     }
 
-    window.addEventListener("resize", onResize, { passive: true })
+    window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("resize", onWindowResize, { passive: true })
     document.addEventListener("visibilitychange", onVisibility)
-    const pageObserver =
-      typeof ResizeObserver === "function" ? new ResizeObserver(measureSegments) : null
-    pageObserver?.observe(document.body)
 
     requested = 0
     requestWindow(0)
-    startLoop()
+    wake()
 
     return () => {
       cancelled = true
+      wakeRef.current = null
       if (rafId) cancelAnimationFrame(rafId)
-      window.removeEventListener("resize", onResize)
+      window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("resize", onWindowResize)
       document.removeEventListener("visibilitychange", onVisibility)
-      pageObserver?.disconnect()
+      wrapperObserver?.disconnect()
+      bodyObserver?.disconnect()
       if (worker) {
         worker.onmessage = null
         worker.terminate()
@@ -454,21 +588,20 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       frames.clear()
       lastDrawnBitmap = null
     }
-  }, [portrait, liteMode])
+  }, [setId, liteMode])
 
   return (
     <div
+      ref={wrapperRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050505]"
+      className="backdrop-viewport pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050505]"
     >
-      {/* Full 100% source brightness — ZERO CSS filter on canvas */}
       <canvas
         ref={canvasRef}
         className={`h-full w-full ${impactShake ? "impact-tremor scale-[1.015]" : ""}`}
-        style={{ opacity: ready ? 1 : 0, transition: "opacity 0.75s ease" }}
+        style={{ opacity: ready ? 1 : 0, transition: "opacity 0.6s ease" }}
       />
 
-      {/* Cheap additive per-scene exposure lift (screen blend, zero darkness) */}
       <div
         ref={sceneLiftRef}
         className="absolute inset-0 transition-colors duration-700"
@@ -478,7 +611,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         }}
       />
 
-      {/* Subtle edge-only vignette strictly capped at 20% opacity (center 100% clear) */}
       <div
         className="absolute inset-0"
         style={{
@@ -487,7 +619,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         }}
       />
 
-      {/* Readable Right Chapter Progress Rail (I..VI, min 11px mono) */}
       <nav
         aria-label="Chapter progress"
         className="pointer-events-auto fixed right-4 top-1/2 z-20 hidden -translate-y-1/2 flex-col items-center gap-3 md:flex"
@@ -509,7 +640,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
             )
           })}
         </div>
-        <div className="h-20 w-px overflow-hidden bg-starlight/16">
+        <div className="h-20 w-px overflow-hidden bg-starlight/[0.16]">
           <div
             ref={progressBarRef}
             className="h-full w-full origin-top bg-stellar"

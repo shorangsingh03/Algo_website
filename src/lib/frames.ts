@@ -1,5 +1,6 @@
 import {
   MEDIA_CONFIG,
+  PORTRAIT_FOCUS_STOPS,
   SCENE_GRADES,
   SCENE_GRADE_LIST,
   STORY_SECTORS,
@@ -8,30 +9,41 @@ import {
   type SceneRange,
 } from "@/config/media"
 
-export type FrameSet = { base: string; ext: string; count: number }
+export type FrameSet = {
+  id: "landscape" | "portrait" | "portrait-lite"
+  base: string
+  ext: string
+  count: number
+}
 
-function buildBase(dir: string, prefix: string): string {
-  if (MEDIA_CONFIG.useVersionedFolder) {
-    return `${dir}/${MEDIA_CONFIG.version}/${prefix}`
+export const VERSION = MEDIA_CONFIG.version // "v5"
+
+function makeSet(
+  id: FrameSet["id"],
+  cfg: { basePath: string; prefix: string; ext: string; count: number; versionedFolder: boolean },
+): FrameSet {
+  if (cfg.versionedFolder) {
+    return {
+      id,
+      base: `${cfg.basePath}/${VERSION}/${cfg.prefix}`,
+      ext: cfg.ext,
+      count: cfg.count,
+    }
   }
-  return `${dir}/${prefix}`
+  return {
+    id,
+    base: `${cfg.basePath}/${cfg.prefix}`,
+    ext: `${cfg.ext}?v=${VERSION}`,
+    count: cfg.count,
+  }
 }
 
-const QUERY = MEDIA_CONFIG.useVersionedFolder ? "" : `?v=${MEDIA_CONFIG.version}`
-
-export const LANDSCAPE: FrameSet = {
-  base: buildBase(MEDIA_CONFIG.desktop.basePath, MEDIA_CONFIG.desktop.prefix),
-  ext: `${MEDIA_CONFIG.desktop.ext}${QUERY}`,
-  count: MEDIA_CONFIG.desktop.count,
-}
-
-export const PORTRAIT: FrameSet = {
-  base: buildBase(MEDIA_CONFIG.portrait.basePath, MEDIA_CONFIG.portrait.prefix),
-  ext: `${MEDIA_CONFIG.portrait.ext}${QUERY}`,
-  count: MEDIA_CONFIG.portrait.count,
-}
+export const LANDSCAPE: FrameSet = makeSet("landscape", MEDIA_CONFIG.desktop)
+export const PORTRAIT: FrameSet = makeSet("portrait", MEDIA_CONFIG.portrait)
+export const PORTRAIT_LITE: FrameSet = makeSet("portrait-lite", MEDIA_CONFIG.portraitLite)
 
 export const HERO_INTRO_END_FRAME = MEDIA_CONFIG.heroIntroEndFrame
+export const KEYFRAME_INDICES: readonly number[] = MEDIA_CONFIG.keyframes
 export { SCENE_GRADES, STORY_SECTORS }
 export type { SceneGrade, SceneKey }
 export type StorySector = SceneRange
@@ -68,11 +80,29 @@ export const getSceneGradeForFrame = (frameIndex: number): SceneGrade =>
 export const getSectorForFrame = (frameIndex: number): StorySector =>
   STORY_SECTORS.find((s) => frameIndex < s.endFrame) ?? STORY_SECTORS[STORY_SECTORS.length - 1]
 
+export function getFocusXForFrame(frameIndex: number): number {
+  const stop =
+    PORTRAIT_FOCUS_STOPS.find((s) => frameIndex >= s.startFrame && frameIndex <= s.endFrame) ??
+    PORTRAIT_FOCUS_STOPS[PORTRAIT_FOCUS_STOPS.length - 1]
+  return stop.focusX
+}
+
 export const frameUrl = (set: FrameSet, index: number) =>
   `${set.base}${String(index + 1).padStart(3, "0")}${set.ext}`
 
+export const isLandscapePhone = (): boolean =>
+  typeof window !== "undefined" &&
+  window.innerWidth > window.innerHeight &&
+  window.innerHeight < 500
+
 export const isPortraitViewport = (): boolean =>
   typeof window !== "undefined" &&
-  (window.innerHeight > window.innerWidth || window.innerWidth < 820)
+  window.innerHeight >= window.innerWidth &&
+  window.innerWidth <= 820
 
-export const activeSet = (): FrameSet => (isPortraitViewport() ? PORTRAIT : LANDSCAPE)
+export const activeSet = (liteMode = false): FrameSet => {
+  if (isPortraitViewport()) {
+    return liteMode ? PORTRAIT_LITE : PORTRAIT
+  }
+  return LANDSCAPE
+}

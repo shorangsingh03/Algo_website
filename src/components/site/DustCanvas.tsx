@@ -34,11 +34,16 @@ export default function DustCanvas() {
 
     let cancelled = false
     let rafId = 0
+    let lastDrawMs = 0
     let w = 0
     let h = 0
     let currentOpacity = 0
-    const isMobile = window.innerWidth < 820
-    const count = isMobile ? 54 : 108
+
+    const isMobile =
+      window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
+    // Phones strictly <= 60 particles (56) at ~30fps (33ms interval) to protect battery & thermals
+    const count = isMobile ? 56 : 108
+    const minFrameMs = isMobile ? 33 : 0
 
     const particles: DustParticle[] = Array.from({ length: count }, () => ({
       x: Math.random(),
@@ -67,41 +72,45 @@ export default function DustCanvas() {
 
     resize()
 
-    const tick = () => {
+    const tick = (now: number) => {
       if (cancelled || document.hidden) {
         rafId = 0
         return
       }
 
-      const grade = sceneGradeRef.current
-      const targetOp = grade.dustActive ? 1 : 0
-      currentOpacity += (targetOp - currentOpacity) * 0.05
+      if (minFrameMs === 0 || now - lastDrawMs >= minFrameMs) {
+        lastDrawMs = now
+        const grade = sceneGradeRef.current
+        const targetOp = grade.dustActive ? 1 : 0
+        currentOpacity += (targetOp - currentOpacity) * (isMobile ? 0.1 : 0.05)
 
-      ctx.clearRect(0, 0, w, h)
+        ctx.clearRect(0, 0, w, h)
 
-      if (currentOpacity > 0.015) {
-        const beatBoost = 1 + spaceAudio.getBeat() * 1.4
-        const px = isMobile ? 0 : pointerNormRef.current.x * 16
-        const py = isMobile ? 0 : pointerNormRef.current.y * 10
-        const rgb = grade.dustRgb
+        if (currentOpacity > 0.015) {
+          const speedScale = isMobile ? 1.8 : 1.0
+          const beatBoost = (1 + spaceAudio.getBeat() * 1.4) * speedScale
+          const px = isMobile ? 0 : pointerNormRef.current.x * 16
+          const py = isMobile ? 0 : pointerNormRef.current.y * 10
+          const rgb = grade.dustRgb
 
-        for (let i = 0; i < particles.length; i++) {
-          const p = particles[i]
-          p.x += p.vx * beatBoost
-          p.y += p.vy * beatBoost
-          if (p.y < -0.02) {
-            p.y = 1.02
-            p.x = Math.random()
+          for (let i = 0; i < particles.length; i++) {
+            const p = particles[i]
+            p.x += p.vx * beatBoost
+            p.y += p.vy * beatBoost
+            if (p.y < -0.02) {
+              p.y = 1.02
+              p.x = Math.random()
+            }
+            if (p.x < -0.02) p.x = 1.02
+            if (p.x > 1.02) p.x = -0.02
+
+            const drawX = p.x * w - px * p.depth
+            const drawY = p.y * h - py * p.depth
+            ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * currentOpacity).toFixed(3)})`
+            ctx.beginPath()
+            ctx.arc(drawX, drawY, p.r, 0, Math.PI * 2)
+            ctx.fill()
           }
-          if (p.x < -0.02) p.x = 1.02
-          if (p.x > 1.02) p.x = -0.02
-
-          const drawX = p.x * w - px * p.depth
-          const drawY = p.y * h - py * p.depth
-          ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * currentOpacity).toFixed(3)})`
-          ctx.beginPath()
-          ctx.arc(drawX, drawY, p.r, 0, Math.PI * 2)
-          ctx.fill()
         }
       }
 

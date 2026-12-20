@@ -26,17 +26,31 @@ export default function SiteNav() {
     setLiteMode,
     torchOn,
     setTorchOn,
+    passModalOpen,
+    freeFlightOpen,
     openPassModal,
     setFreeFlightOpen,
   } = useSiteExperience()
+
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const [pastHero, setPastHero] = useState(false)
+  const [inContact, setInContact] = useState(false)
+  const [sheetLocked, setSheetLocked] = useState(false)
+  const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [audioOn, setAudioOn] = useState(false)
+  const [audioBlocked, setAudioBlocked] = useState(false)
   const [hoveredSector, setHoveredSector] = useState<StorySector>(STORY_SECTORS[0])
   const eqRefs = useRef<Array<HTMLSpanElement | null>>([null, null, null, null])
 
-  useEffect(() => spaceAudio.subscribe(setAudioOn), [])
+  useEffect(() => {
+    return spaceAudio.subscribeStatus(({ playing, blocked }) => {
+      setAudioOn(playing)
+      setAudioBlocked(blocked)
+    })
+  }, [])
 
+  // Real AnalyserNode equalizer bars updated at <=30 Hz
   useEffect(() => {
     if (!audioOn) return
     if (liteMode) {
@@ -65,11 +79,54 @@ export default function SiteNav() {
     return () => cancelAnimationFrame(rafId)
   }, [audioOn, liteMode])
 
+  // Track nav scroll + past-hero state for Sticky Mobile CTA
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 48)
+    const onScroll = () => {
+      const y = window.scrollY
+      setScrolled(y > 48)
+      setPastHero(y > window.innerHeight * 0.78)
+    }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
+  // Hide Sticky Mobile CTA inside the final CTA (#contact) section
+  useEffect(() => {
+    const el = document.getElementById("contact")
+    if (!el || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(
+      ([entry]) => setInContact(entry.isIntersecting),
+      { threshold: 0.15 },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
+  // Hide Sticky Mobile CTA whenever any sheet/dossier/lightbox locks body scroll
+  useEffect(() => {
+    const checkLock = () => {
+      setSheetLocked(
+        document.body.style.overflow === "hidden" ||
+          document.documentElement.style.overflow === "hidden",
+      )
+    }
+    checkLock()
+    const obs = new MutationObserver(checkLock)
+    obs.observe(document.body, { attributes: true, attributeFilter: ["style"] })
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] })
+    return () => obs.disconnect()
+  }, [])
+
+  // Use visualViewport strictly for UI overlay (hide Sticky Mobile CTA when software keyboard opens)
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const onVv = () => {
+      setKeyboardOpen(vv.height < window.innerHeight * 0.76)
+    }
+    vv.addEventListener("resize", onVv, { passive: true })
+    return () => vv.removeEventListener("resize", onVv)
   }, [])
 
   useEffect(() => {
@@ -107,10 +164,11 @@ export default function SiteNav() {
   }
 
   const lightActive = torchOn && !liteMode
+  const showStickyMobileCta =
+    pastHero && !inContact && !menuOpen && !passModalOpen && !freeFlightOpen && !sheetLocked && !keyboardOpen
 
   return (
     <>
-      {/* Top Bar: Mobile shows Wordmark | 44px Equalizer | 44px Bridge; Desktop unchanged */}
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${
           scrolled
@@ -163,15 +221,30 @@ export default function SiteNav() {
               <span>Light {lightActive ? "On" : "Off"}</span>
             </button>
 
-            {/* Equalizer Mute Control (>= 44x44 tap target on phones) */}
+            {/* Persistent Mute / Real Equalizer / Blocked-Audio Recovery Prompt */}
             <button
               type="button"
               onClick={() => void spaceAudio.toggle()}
-              aria-label={audioOn ? "Mute audio" : "Unmute audio"}
+              aria-label={
+                audioBlocked
+                  ? "Sound off - tap to enable"
+                  : audioOn
+                    ? "Mute audio"
+                    : "Unmute audio"
+              }
               aria-pressed={audioOn}
-              className="font-mono-hud flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[11px] uppercase tracking-[0.2em] text-starlight/85 transition hover:text-starlight"
+              className={`font-mono-hud flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em] transition ${
+                audioBlocked
+                  ? "border border-stellar/60 px-2.5 text-stellar"
+                  : "text-starlight/85 hover:text-starlight"
+              }`}
             >
-              {audioOn ? (
+              {audioBlocked ? (
+                <>
+                  <VolumeX className="h-3.5 w-3.5 shrink-0" />
+                  <span className="text-[11px]">Sound off · tap</span>
+                </>
+              ) : audioOn ? (
                 <>
                   <span className="flex h-3.5 items-end gap-[2.5px]" aria-hidden="true">
                     {[0, 1, 2, 3].map((i) => (
@@ -195,7 +268,6 @@ export default function SiteNav() {
               )}
             </button>
 
-            {/* Bridge Button (>= 44px height) */}
             <button
               type="button"
               onClick={() => {
@@ -211,16 +283,35 @@ export default function SiteNav() {
           </div>
         </div>
 
-        {/* Soft fade apron below scrolled header on desktop */}
         <div
           aria-hidden="true"
-          className={`pointer-events-none hidden absolute inset-x-0 top-full h-7 bg-gradient-to-b from-[#050505]/70 to-transparent transition-opacity duration-300 md:block ${
+          className={`pointer-events-none absolute inset-x-0 top-full hidden h-7 bg-gradient-to-b from-[#050505]/70 to-transparent transition-opacity duration-300 md:block ${
             scrolled ? "opacity-100" : "opacity-0"
           }`}
         />
       </header>
 
-      {/* Full-Screen Spaceship Bridge Console (360px-safe, inner scroll, sticky Close, top REGISTER) */}
+      {/* Slim Sticky Mobile Bottom REGISTER Pill (phones only <=820px; hidden in Hero, #contact, sheets, Bridge, keyboard) */}
+      <div
+        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-5 transition-all duration-300 md:hidden ${
+          showStickyMobileCta ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
+        }`}
+        style={{ paddingBottom: "max(0.85rem, env(safe-area-inset-bottom, 0.85rem))" }}
+      >
+        <a
+          href="#events"
+          tabIndex={showStickyMobileCta ? 0 : -1}
+          onClick={() => spaceAudio.onUi("tick")}
+          className={`font-mono-hud inline-flex min-h-[44px] items-center gap-2 rounded-full border border-stellar/65 bg-[#050505]/92 px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-starlight shadow-[0_8px_28px_rgba(0,0,0,0.75)] ${
+            showStickyMobileCta ? "pointer-events-auto" : "pointer-events-none"
+          }`}
+        >
+          <span>Register</span>
+          <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
+        </a>
+      </div>
+
+      {/* Full-Screen Spaceship Bridge Console */}
       <AnimatePresence>
         {menuOpen && (
           <motion.div
@@ -233,7 +324,6 @@ export default function SiteNav() {
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
             className="fixed inset-0 z-50 flex h-[100dvh] flex-col overflow-hidden bg-[#050505]/98"
           >
-            {/* Sticky Top Bar inside Bridge Console (always reachable on 360px phones) */}
             <div
               className="sticky top-0 z-20 flex shrink-0 items-center justify-between gap-3 border-b border-starlight/[0.16] bg-[#050505] px-5 py-3.5 sm:px-12 sm:py-5"
               style={{ paddingTop: "max(0.85rem, env(safe-area-inset-top, 0.85rem))" }}
@@ -272,13 +362,11 @@ export default function SiteNav() {
               </div>
             </div>
 
-            {/* Scrollable Bridge Content */}
             <div
               className="flex-1 overflow-y-auto px-5 py-6 sm:px-12 sm:py-8"
               style={{ paddingBottom: "max(2rem, env(safe-area-inset-bottom, 2rem))" }}
             >
               <div className="mx-auto grid w-full max-w-[1380px] grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
-                {/* Star Chart + Sector Grid */}
                 <div className="lg:col-span-7">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/70">
@@ -344,7 +432,6 @@ export default function SiteNav() {
                     })}
                   </div>
 
-                  {/* Tap-friendly Sector List (fits 360px cleanly) */}
                   <div className="torch-ui mt-5 grid grid-cols-1 gap-x-6 gap-y-1 border-t border-starlight/[0.16] pt-3 sm:grid-cols-3">
                     {STORY_SECTORS.map((sector) => {
                       const isFocused = hoveredSector.id === sector.id
@@ -368,7 +455,6 @@ export default function SiteNav() {
                   </div>
                 </div>
 
-                {/* Right Target Lock + Utilities */}
                 <div className="flex flex-col justify-between border-t border-starlight/[0.16] pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
                   <div>
                     <span className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-stellar">

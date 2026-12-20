@@ -2,6 +2,55 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Self-hosted latin WOFF2 subsets (zero external font blocking, font-display: swap) */
+@font-face {
+  font-family: "Syne";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("/fonts/syne-800.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 200;
+  font-display: swap;
+  src: url("/fonts/jakarta-200.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jakarta-400.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/jakarta-600.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/jakarta-700.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/jbmono-400.woff2") format("woff2");
+}
+
 :root {
   --accent: #E8B35A;
   --accent-light: #F5D79E;
@@ -39,6 +88,7 @@
 
 * {
   box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
 }
 
 html,
@@ -52,10 +102,12 @@ body,
 html {
   scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px));
   -webkit-text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
 }
 
 body {
   overflow-x: clip;
+  overscroll-behavior-y: contain;
   background: #050505;
   color: #F3EFE6;
   font-size: 15px;
@@ -68,9 +120,18 @@ body {
   }
 }
 
+/* Fixed backdrop viewport: 100lvh eliminates black bottom strips when mobile browser toolbars show/hide */
+.backdrop-viewport {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
+}
+
 .font-wordmark,
 .font-display {
-  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+  font-family: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
 .font-cinema {
@@ -150,6 +211,18 @@ body {
   }
 }
 
+/* Landscape Phone Compact Layout (e.g. 844x390, height < 500px) */
+@media (max-height: 500px) and (orientation: landscape) {
+  .mobile-section-safe {
+    padding-top: calc(4.25rem + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 2.5rem !important;
+  }
+
+  .mobile-headline {
+    font-size: clamp(24px, 4.5vw, 34px) !important;
+  }
+}
+
 /* 72px top fade curtain on mobile so scrolling text melts cleanly out before reaching fixed nav */
 .mobile-top-fade {
   display: none;
@@ -172,6 +245,11 @@ body {
       rgba(5, 5, 5, 0) 100%
     );
   }
+}
+
+/* Horizontal swipe strips: allow vertical page scroll without getting stuck */
+[class*="snap-x"] {
+  touch-action: pan-x pan-y;
 }
 
 .cinema-link {
@@ -255,7 +333,6 @@ body {
   }
 }
 
-/* TORCH — Additive Footage Glow (desktop screen blend, 220px radius, 0.18 peak) */
 .torch-additive-glow {
   background: radial-gradient(
     circle 220px at var(--mx) var(--my),
@@ -266,7 +343,6 @@ body {
   mix-blend-mode: screen;
 }
 
-/* BEAT-REACTIVE — Warm Screen Glow (strictly opacity 0..0.10, zero layout cost) */
 .beat-warm-glow {
   background: radial-gradient(
     ellipse 85% 75% at 50% 48%,
@@ -278,7 +354,6 @@ body {
   opacity: calc(var(--beat, 0) * 0.1);
 }
 
-/* BEAT-REACTIVE — Compositor-only Hero Title Glow */
 .beat-title-glow {
   mix-blend-mode: screen;
   opacity: calc(var(--beat, 0) * 0.32);
@@ -287,13 +362,11 @@ body {
     0 0 56px rgba(var(--accent-rgb), 0.45);
 }
 
-/* Tiny static tiled 35mm film grain */
 .film-grain {
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.48'/%3E%3C/svg%3E");
   background-size: 128px 128px;
 }
 
-/* Minimal 24px max Ring + Dot Cursor (desktop fine pointers only) */
 .cursor-stage {
   position: relative;
   min-height: 100svh;
@@ -328,7 +401,6 @@ body {
   }
 }
 
-/* Legacy Title Card: One-Time Gold Light Sweep */
 .legacy-gold-sheen {
   background: linear-gradient(
     108deg,
@@ -376,12 +448,14 @@ img {
   -webkit-user-drag: none;
 }
 
+/* Crisp mobile touch response — no 300ms double-tap delay on controls */
 a[href],
 button,
 summary,
 label[for],
 [role="button"] {
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:disabled,

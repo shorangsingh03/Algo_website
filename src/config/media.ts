@@ -1,5 +1,6 @@
 // SINGLE MEDIA & EXPOSURE CONFIGURATION
-// Swap frame folders, audio, and per-scene brightness/tint grades here without touching components.
+// Portrait v5 uses versioned immutable folders (public/frames-film-portrait/v5/ & -lite/v5/).
+// Desktop stays on public/frames-film/ with zero visual or behavioral changes.
 
 export type SceneKey =
   | "hero"
@@ -24,6 +25,14 @@ export interface SceneGrade {
   dustActive: boolean
 }
 
+export interface PortraitFocusStop {
+  name: SceneKey
+  startFrame: number
+  endFrame: number
+  focusX: number
+  zoom: number
+}
+
 export interface SceneRange {
   id: string
   roman: string
@@ -36,6 +45,18 @@ export interface SceneRange {
   mapX: number
   mapY: number
 }
+
+// Calibrated from portrait_preview_v5.jpg:
+// Hero Gargantua right (0.82), Window silhouette+planet (0.40), Finale twin planets (0.82)
+export const PORTRAIT_FOCUS_STOPS: PortraitFocusStop[] = [
+  { name: "hero", startFrame: 0, endFrame: 111, focusX: 0.82, zoom: 1.0 },
+  { name: "plunge", startFrame: 112, endFrame: 141, focusX: 0.5, zoom: 1.0 },
+  { name: "legacy", startFrame: 142, endFrame: 175, focusX: 0.48, zoom: 1.0 },
+  { name: "hyperjump", startFrame: 176, endFrame: 217, focusX: 0.48, zoom: 1.0 },
+  { name: "window", startFrame: 218, endFrame: 293, focusX: 0.4, zoom: 1.0 },
+  { name: "impact", startFrame: 294, endFrame: 351, focusX: 0.5, zoom: 1.0 },
+  { name: "finale", startFrame: 352, endFrame: 423, focusX: 0.82, zoom: 1.0 },
+]
 
 export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
   hero: {
@@ -62,7 +83,6 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "legacy",
     startFrame: 142,
     endFrame: 175,
-    // Lifts dark capital ship hull shadows cleanly without washing out blacks
     liftColor: "rgba(220, 228, 242, 0.11)",
     liftOpacity: 1,
     torchRgb: "232, 198, 142",
@@ -122,20 +142,28 @@ export const SCENE_GRADE_LIST: SceneGrade[] = [
 ]
 
 export const MEDIA_CONFIG = {
-  version: "v4",
-  useVersionedFolder: false,
+  version: "v5",
 
   desktop: {
     basePath: "/frames-film",
     prefix: "frame_",
     ext: ".webp",
     count: 424,
+    versionedFolder: false,
   },
   portrait: {
     basePath: "/frames-film-portrait",
     prefix: "frame_",
     ext: ".webp",
     count: 424,
+    versionedFolder: true,
+  },
+  portraitLite: {
+    basePath: "/frames-film-portrait-lite",
+    prefix: "frame_",
+    ext: ".webp",
+    count: 424,
+    versionedFolder: true,
   },
 
   audio: {
@@ -144,6 +172,9 @@ export const MEDIA_CONFIG = {
 
   heroIntroEndFrame: 54,
   preloadCount: 60,
+
+  /** 8 permanent fallback keyframes kept decoded in RAM at all times (never evicted) */
+  keyframes: [0, 54, 112, 158, 200, 252, 310, 390] as readonly number[],
 
   beats: {
     letterboxWindows: [

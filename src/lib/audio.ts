@@ -1,6 +1,4 @@
-// ALGORHYTHM 2027 — Cue-Based Score, Scroll-Reactive Mix, Synthesized SFX & Beat Analyzer
-// Master GainNode (0.9) -> DynamicsCompressor (-18 dB, ratio 3, 10ms/200ms) -> destination
-// Separate musicBus & sfxBus; holds at most 2 decoded AudioBuffers in memory; HTMLAudio fallback.
+// ALGORHYTHM 2027 — Cue-Based Score, Scroll-Reactive Mix, Synthesized SFX, Phone Recovery & Beat Analyzer
 
 import { MEDIA_CONFIG } from "@/config/media"
 
@@ -20,8 +18,14 @@ export interface AudioCue {
   loopEnd: number
 }
 
+export interface AudioStatus {
+  playing: boolean
+  blocked: boolean
+}
+
 export interface AudioDebugSnapshot {
   playing: boolean
+  blocked: boolean
   fallbackMode: boolean
   currentAct: string
   currentCueId: CueId
@@ -40,7 +44,6 @@ const DEFAULT_CUES: AudioCue[] = [
   { id: "finale", act: "VI · New Horizon", file: "/audio/cues/cue6_finale.mp3", loopStart: 0.8, loopEnd: 27.2 },
 ]
 
-// Maps 424-frame playhead to the 6 musical cues
 function cueForFrame(frame: number): CueId {
   if (frame < 108) return "singularity"
   if (frame < 216) return "plunge_hyperjump"
@@ -61,10 +64,22 @@ function makeEqualPowerCurves(steps = 64) {
   return { fadeIn, fadeOut }
 }
 
+/** Beat-reactive overlay runs on desktop and high-end phones only */
+function isCapableForBeat(): boolean {
+  if (typeof window === "undefined") return false
+  const isPhone = window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
+  if (!isPhone) return true
+  const nav = navigator as Navigator & { deviceMemory?: number }
+  const memOk = typeof nav.deviceMemory !== "number" || nav.deviceMemory > 4
+  const cpuOk = typeof navigator.hardwareConcurrency !== "number" || navigator.hardwareConcurrency > 4
+  return memOk && cpuOk
+}
+
 const CROSSFADE_SEC = 1.2
 const CURVES = makeEqualPowerCurves(64)
 
 type Listener = (playing: boolean) => void
+type StatusListener = (status: AudioStatus) => void
 
 class SpaceAudioEngine {
   private ctx: AudioContext | null = null
@@ -78,7 +93,6 @@ class SpaceAudioEngine {
   private reverbConvolver: ConvolverNode | null = null
   private freqBins: Uint8Array<ArrayBuffer> | null = null
 
-  // Cue state (max 2 decoded AudioBuffers in memory at any time)
   private cues: AudioCue[] = DEFAULT_CUES.map((c) => ({ ...c }))
   private cuesManifestLoaded = false
   private rawCache = new Map<CueId, ArrayBuffer>()
@@ -89,31 +103,29 @@ class SpaceAudioEngine {
   private activeSource: AudioBufferSourceNode | null = null
   private activeCueGain: GainNode | null = null
 
-  // Fallback HTMLAudioElement if cues/decode fail
   private fallbackEl: HTMLAudioElement | null = null
   private fallbackSource: MediaElementAudioSourceNode | null = null
   private fallbackMode = false
 
-  // Playback, mix & beat state
   private playing = false
   private muted = false
+  private blocked = false
   private liteMode = false
   private resumeOnVisible = false
-  private visibilityBound = false
+  private lifecycleBound = false
   private listeners = new Set<Listener>()
+  private statusListeners = new Set<StatusListener>()
 
   private lastFrame = 0
   private scrollVelocity = 0
   private duckUntilMs = 0
 
-  // Beat analyzer state (written to --beat at <=30 Hz)
   private beatRaf = 0
   private lastBeatWriteMs = 0
   private lastBeatTickMs = 0
   private smoothBeat = 0
   private eqBands: [number, number, number, number] = [0.18, 0.22, 0.2, 0.16]
 
-  // SFX throttles (prevent stacking during fast scroll)
   private sfxLastMs = {
     ignite: 0,
     legacy: 0,
@@ -125,32 +137,40 @@ class SpaceAudioEngine {
 
   subscribe(fn: Listener): () => void {
     this.listeners.add(fn)
-    fn(this.playing && !this.muted)
+    fn(this.playing && !this.muted && !this.blocked)
     return () => {
       this.listeners.delete(fn)
     }
   }
 
+  subscribeStatus(fn: StatusListener): () => void {
+    this.statusListeners.add(fn)
+    fn({ playing: this.playing && !this.muted && !this.blocked, blocked: this.blocked })
+    return () => {
+      this.statusListeners.delete(fn)
+    }
+  }
+
   private emit() {
-    const active = this.playing && !this.muted
+    const active = this.playing && !this.muted && !this.blocked
     for (const fn of this.listeners) fn(active)
+    for (const fn of this.statusListeners) fn({ playing: active, blocked: this.blocked })
   }
 
   setLiteMode(lite: boolean) {
     this.liteMode = lite
-    if (lite) {
+    if (lite || !isCapableForBeat()) {
       this.smoothBeat = 0
       this.eqBands = [0.25, 0.25, 0.25, 0.25]
       if (typeof document !== "undefined") {
         document.documentElement.style.setProperty("--beat", "0")
       }
       this.stopBeatLoop()
-    } else if (this.playing && !this.muted) {
+    } else if (this.playing && !this.muted && !this.blocked) {
       this.startBeatLoop()
     }
   }
 
-  /** Prefetch cues.json + raw bytes of cue 1 behind the astrolabe (no AudioContext yet -> iOS safe) */
   async preloadFirstCue() {
     if (typeof window === "undefined") return
     await this.loadCuesManifest()
@@ -162,7 +182,7 @@ class SpaceAudioEngine {
         this.rawCache.set(first.id, await res.arrayBuffer())
       }
     } catch {
-      // fallback handled seamlessly at playback time
+      // handled seamlessly by fallback
     }
   }
 
@@ -191,9 +211,31 @@ class SpaceAudioEngine {
     return this.cues[idx + 1].id
   }
 
-  private bindVisibility() {
-    if (this.visibilityBound || typeof document === "undefined") return
-    this.visibilityBound = true
+  private bindLifecycle() {
+    if (this.lifecycleBound || typeof document === "undefined") return
+    this.lifecycleBound = true
+
+    const attemptResume = () => {
+      if (!this.playing || this.muted || document.hidden || !this.ctx) return
+      const state = this.ctx.state as AudioContextState | "interrupted"
+      if (state === "suspended" || state === "interrupted") {
+        void this.ctx
+          .resume()
+          .then(() => {
+            if (this.ctx?.state === "running") {
+              this.blocked = false
+              if (this.fallbackMode) void this.fallbackEl?.play().catch(() => {})
+              if (!this.liteMode && isCapableForBeat()) this.startBeatLoop()
+              this.emit()
+            }
+          })
+          .catch(() => {
+            this.blocked = true
+            this.emit()
+          })
+      }
+    }
+
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) {
         if (this.playing) {
@@ -204,17 +246,25 @@ class SpaceAudioEngine {
         }
       } else if (this.resumeOnVisible && this.playing && !this.muted) {
         this.resumeOnVisible = false
-        void this.ctx?.resume()
-        if (this.fallbackMode) void this.fallbackEl?.play().catch(() => {})
-        if (!this.liteMode) this.startBeatLoop()
+        attemptResume()
       }
     })
+
+    const onFirstTouchAfterInterrupt = () => {
+      if (!this.playing || this.muted) return
+      const state = this.ctx?.state as (AudioContextState | "interrupted") | undefined
+      if (this.blocked || state === "suspended" || state === "interrupted") {
+        attemptResume()
+      }
+    }
+
+    window.addEventListener("touchstart", onFirstTouchAfterInterrupt, { passive: true })
+    window.addEventListener("pointerdown", onFirstTouchAfterInterrupt, { passive: true })
   }
 
-  /** Synchronously creates & resumes AudioContext inside user click handler (iOS Safari safe) */
   private ensureGraphSync(): AudioContext | null {
     if (typeof window === "undefined") return null
-    this.bindVisibility()
+    this.bindLifecycle()
 
     if (!this.ctx) {
       const AudioCtx =
@@ -224,7 +274,6 @@ class SpaceAudioEngine {
 
       const ctx = new AudioCtx()
 
-      // Master compressor -> destination
       const comp = ctx.createDynamicsCompressor()
       comp.threshold.value = -18
       comp.knee.value = 12
@@ -232,11 +281,9 @@ class SpaceAudioEngine {
       comp.attack.value = 0.01
       comp.release.value = 0.2
 
-      // Master gain (0.9)
       const master = ctx.createGain()
       master.gain.value = 0.9
 
-      // Music bus -> lowpass -> duck -> analyser -> master
       const musicBus = ctx.createGain()
       musicBus.gain.value = 0.0001
 
@@ -252,7 +299,6 @@ class SpaceAudioEngine {
       analyser.fftSize = 1024
       analyser.smoothingTimeConstant = 0.55
 
-      // SFX bus -> master
       const sfxBus = ctx.createGain()
       sfxBus.gain.value = 0.85
 
@@ -265,6 +311,21 @@ class SpaceAudioEngine {
       master.connect(comp)
       comp.connect(ctx.destination)
 
+      ctx.onstatechange = () => {
+        const st = ctx.state as AudioContextState | "interrupted"
+        if (this.playing && !this.muted && !document.hidden) {
+          if (st === "interrupted" || st === "suspended") {
+            this.blocked = true
+            this.stopBeatLoop()
+            this.emit()
+          } else if (st === "running" && this.blocked) {
+            this.blocked = false
+            if (!this.liteMode && isCapableForBeat()) this.startBeatLoop()
+            this.emit()
+          }
+        }
+      }
+
       this.ctx = ctx
       this.compressor = comp
       this.masterGain = master
@@ -276,13 +337,16 @@ class SpaceAudioEngine {
       this.freqBins = new Uint8Array(new ArrayBuffer(analyser.frequencyBinCount))
     }
 
-    if (this.ctx.state === "suspended") {
-      void this.ctx.resume()
+    const curState = this.ctx.state as AudioContextState | "interrupted"
+    if (curState === "suspended" || curState === "interrupted") {
+      void this.ctx.resume().catch(() => {
+        this.blocked = true
+        this.emit()
+      })
     }
     return this.ctx
   }
 
-  /** Procedurally generated stereo reverb impulse for impact SFX (zero file download) */
   private getReverb(ctx: AudioContext): ConvolverNode {
     if (this.reverbConvolver) return this.reverbConvolver
     const duration = 2.1
@@ -301,17 +365,12 @@ class SpaceAudioEngine {
     return convolver
   }
 
-  /** Strict max-2 decoded AudioBuffer cache eviction */
   private enforceBufferLimit(keepA: CueId, keepB: CueId | null) {
     for (const id of [...this.decodedCache.keys()]) {
-      if (id !== keepA && id !== keepB) {
-        this.decodedCache.delete(id)
-      }
+      if (id !== keepA && id !== keepB) this.decodedCache.delete(id)
     }
     for (const id of [...this.rawCache.keys()]) {
-      if (id !== keepA && id !== keepB) {
-        this.rawCache.delete(id)
-      }
+      if (id !== keepA && id !== keepB) this.rawCache.delete(id)
     }
   }
 
@@ -334,7 +393,6 @@ class SpaceAudioEngine {
           if (!res.ok) return null
           raw = await res.arrayBuffer()
         }
-        // Slice copy so decodeAudioData detaching the buffer never breaks retries
         const decoded = await ctx.decodeAudioData(raw.slice(0))
         this.rawCache.delete(id)
         this.decodedCache.set(id, decoded)
@@ -366,7 +424,7 @@ class SpaceAudioEngine {
         this.fallbackSource = ctx.createMediaElementSource(el)
         this.fallbackSource.connect(this.musicBus)
       } catch {
-        // already connected or unsupported
+        // already connected
       }
     }
 
@@ -374,7 +432,10 @@ class SpaceAudioEngine {
     this.musicBus.gain.cancelScheduledValues(now)
     this.musicBus.gain.setValueAtTime(Math.max(0.0001, this.musicBus.gain.value), now)
     this.musicBus.gain.linearRampToValueAtTime(0.86, now + fadeSec)
-    void this.fallbackEl.play().catch(() => {})
+    void this.fallbackEl.play().catch(() => {
+      this.blocked = true
+      this.emit()
+    })
   }
 
   private async transitionToCue(id: CueId, fadeSec = CROSSFADE_SEC, forceRestart = false) {
@@ -387,17 +448,14 @@ class SpaceAudioEngine {
 
     const buffer = await this.loadAndDecodeCue(id)
     if (!buffer || !this.ctx || !this.musicBus) {
-      // Cue file missing or decode failed -> seamless fallback to single bgm.mp3
       if (!this.activeSource && !this.fallbackMode) {
         this.startFallbackBgm(0.6)
       }
       return
     }
 
-    // Abort if user already scrolled to another cue while decoding
     if (this.activeCueId !== id || !this.playing || this.muted) return
 
-    // Shut down fallback element if a real cue succeeded
     if (this.fallbackMode && this.fallbackEl) {
       this.fallbackEl.pause()
       this.fallbackMode = false
@@ -428,7 +486,6 @@ class SpaceAudioEngine {
     gain.connect(this.musicBus)
     source.start(now, safeStart)
 
-    // Equal-power fade-out of previous cue
     const prevSource = this.activeSource
     const prevGain = this.activeCueGain
     if (prevSource && prevGain) {
@@ -448,73 +505,89 @@ class SpaceAudioEngine {
     this.activeSource = source
     this.activeCueGain = gain
 
-    // Bring musicBus up cleanly on first launch
     this.musicBus.gain.cancelScheduledValues(now)
     this.musicBus.gain.setTargetAtTime(0.86, now, 0.25)
 
-    // Lazy-preload strictly the NEXT cue in the background (max 2 decoded buffers)
     if (nextId && !this.decodedCache.has(nextId)) {
       void this.loadAndDecodeCue(nextId)
     }
   }
 
-  /**
-   * HOOK 1: Called synchronously inside ENTER click handler.
-   * Zero silence gap: resumes AudioContext immediately, fires 45 Hz ignition sub-boom,
-   * and fades in Cue 1 over 0.6s (iOS Safari safe).
-   */
   onIgnite(withAudio = true) {
     if (!withAudio) {
       this.muted = true
       this.playing = false
+      this.blocked = false
       this.emit()
       return
     }
 
     const ctx = this.ensureGraphSync()
-    if (!ctx || !this.musicBus || !this.masterGain) return
+    if (!ctx || !this.musicBus || !this.masterGain) {
+      this.blocked = true
+      this.emit()
+      return
+    }
 
     this.muted = false
     this.playing = true
+    this.blocked = false
 
     const now = ctx.currentTime
     this.masterGain.gain.cancelScheduledValues(now)
     this.masterGain.gain.setTargetAtTime(0.9, now, 0.04)
 
-    // Immediate ignition hit at t=0 (eliminates any 2-second dead gap!)
     this.fireIgnitionSubBoom()
 
-    // Start Cue 1 with 0.6s fade-in right away
     void this.loadCuesManifest().then(() => {
       void this.transitionToCue("singularity", 0.6, true)
     })
 
-    if (!this.liteMode) this.startBeatLoop()
+    window.setTimeout(() => {
+      if (this.playing && !this.muted && this.ctx && this.ctx.state !== "running") {
+        this.blocked = true
+        this.emit()
+      }
+    }, 350)
+
+    if (!this.liteMode && isCapableForBeat()) this.startBeatLoop()
     this.emit()
   }
 
-  /** Backward-compatible play/pause/toggle for Nav Sound control */
   async play(): Promise<boolean> {
     const ctx = this.ensureGraphSync()
     if (!ctx || !this.masterGain) return false
+    try {
+      await ctx.resume()
+    } catch {
+      this.blocked = true
+      this.emit()
+      return false
+    }
+
     this.muted = false
     this.playing = true
+    this.blocked = ctx.state !== "running"
+
     const now = ctx.currentTime
     this.masterGain.gain.cancelScheduledValues(now)
     this.masterGain.gain.setTargetAtTime(0.9, now, 0.15)
     if (this.fallbackMode && this.fallbackEl) {
-      await this.fallbackEl.play().catch(() => {})
+      await this.fallbackEl.play().catch(() => {
+        this.blocked = true
+      })
     } else if (!this.activeSource) {
       await this.loadCuesManifest()
       await this.transitionToCue(this.activeCueId, 0.6, true)
     }
-    if (!this.liteMode) this.startBeatLoop()
+    if (!this.liteMode && !this.blocked && isCapableForBeat()) this.startBeatLoop()
     this.emit()
-    return true
+    return !this.blocked
   }
 
   pause() {
     this.muted = true
+    this.blocked = false
     this.resumeOnVisible = false
     this.stopBeatLoop()
     if (this.ctx && this.masterGain) {
@@ -534,18 +607,25 @@ class SpaceAudioEngine {
   }
 
   async toggle(): Promise<boolean> {
-    if (this.playing && !this.muted) {
+    if (this.playing && !this.muted && !this.blocked) {
       this.pause()
       return false
     }
     return this.play()
   }
 
-  /** Scroll-reactive mix: lowpass 400Hz->12kHz, act swells, legacy ducking, finale soften */
   syncScroll(frame: number, velocity: number) {
     this.scrollVelocity = velocity
 
-    if (!this.playing || this.muted || !this.ctx || !this.musicFilter || !this.musicBus || !this.musicDuck) {
+    if (
+      !this.playing ||
+      this.muted ||
+      this.blocked ||
+      !this.ctx ||
+      !this.musicFilter ||
+      !this.musicBus ||
+      !this.musicDuck
+    ) {
       this.lastFrame = frame
       return
     }
@@ -556,7 +636,6 @@ class SpaceAudioEngine {
       void this.transitionToCue(desiredCue, CROSSFADE_SEC, false)
     }
 
-    // Lowpass opens cleanly with scroll velocity (400 Hz calm -> 12 kHz peak motion/beats)
     const inPlunge = frame >= 112 && frame <= 142
     const inHyperjump = frame >= 176 && frame <= 216
     const inImpact = frame >= 294 && frame <= 328
@@ -568,48 +647,35 @@ class SpaceAudioEngine {
     const targetCutoff = Math.min(12000, Math.max(400, baseCutoff + velNorm * 9200))
     this.musicFilter.frequency.setTargetAtTime(targetCutoff, now, 0.18)
 
-    // Gain swells on plunge / hyperjump / impact, softens in finale
     const targetMusicGain = inPeak ? 1.05 : inFinale ? 0.62 : 0.84
     this.musicBus.gain.setTargetAtTime(targetMusicGain, now, 0.28)
 
-    // Smooth duck recovery when legacy riser ends
     const duckTarget = performance.now() < this.duckUntilMs ? 0.6 : 1.0
     this.musicDuck.gain.setTargetAtTime(duckTarget, now, 0.16)
 
-    // Velocity-gated automatic scroll cues (never fire when scrubbing wildly at >14 frames/tick)
     const steadyScroll = velocity > 0.05 && velocity < 14
     if (steadyScroll) {
-      if (this.lastFrame < 116 && frame >= 116) {
-        this.playRiser(1.6, 0.18)
-      }
-      if (this.lastFrame < 178 && frame >= 178) {
-        this.onHyperjump()
-      }
-      if (this.lastFrame < 299 && frame >= 299) {
-        this.onImpact()
-      }
+      if (this.lastFrame < 116 && frame >= 116) this.playRiser(1.6, 0.18)
+      if (this.lastFrame < 178 && frame >= 178) this.onHyperjump()
+      if (this.lastFrame < 299 && frame >= 299) this.onImpact()
     }
 
     this.lastFrame = frame
   }
 
-  // ==================== SYNTHESIZED SFX (SFX BUS, ZERO DOWNLOADS) ====================
-
   private canFireSfx(key: keyof SpaceAudioEngine["sfxLastMs"], cooldownMs: number): boolean {
-    if (!this.playing || this.muted || !this.ctx || !this.sfxBus) return false
+    if (!this.playing || this.muted || this.blocked || !this.ctx || !this.sfxBus) return false
     const now = performance.now()
     if (now - this.sfxLastMs[key] < cooldownMs) return false
     this.sfxLastMs[key] = now
     return true
   }
 
-  /** 1. Ignition sub-boom: 45 Hz sine + filtered noise burst, 1.8s decay */
   private fireIgnitionSubBoom() {
     if (!this.canFireSfx("ignite", 1500) || !this.ctx || !this.sfxBus) return
     const ctx = this.ctx
     const now = ctx.currentTime
 
-    // 45 Hz deep sub sine with subtle pitch drop
     const sub = ctx.createOscillator()
     const subGain = ctx.createGain()
     sub.type = "sine"
@@ -624,7 +690,6 @@ class SpaceAudioEngine {
     sub.start(now)
     sub.stop(now + 1.85)
 
-    // Filtered noise burst (airlock/thruster pressure release)
     const len = Math.floor(ctx.sampleRate * 1.8)
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const ch = buf.getChannelData(0)
@@ -647,9 +712,8 @@ class SpaceAudioEngine {
     noise.start(now)
   }
 
-  /** 2. Bandpass noise riser (200 Hz -> 6 kHz, 2s) */
   private playRiser(durationSec = 2.0, peakGain = 0.24) {
-    if (!this.ctx || !this.sfxBus || !this.playing || this.muted) return
+    if (!this.ctx || !this.sfxBus || !this.playing || this.muted || this.blocked) return
     const ctx = this.ctx
     const now = ctx.currentTime
     const len = Math.floor(ctx.sampleRate * durationSec)
@@ -677,22 +741,18 @@ class SpaceAudioEngine {
     src.stop(now + durationSec + 0.05)
   }
 
-  /** HOOK 2: Legacy title card — ducks music ~40%, triggers soft swell riser + boom on "CONTINUES." */
   onLegacy() {
     if (!this.canFireSfx("legacy", 5500) || !this.ctx || !this.sfxBus) return
     const ctx = this.ctx
     const now = ctx.currentTime
 
-    // Duck music ~40% under the riser
     this.duckUntilMs = performance.now() + 2300
     if (this.musicDuck) {
       this.musicDuck.gain.setTargetAtTime(0.6, now, 0.14)
     }
 
-    // Soft 2.0s riser swell
     this.playRiser(2.0, 0.2)
 
-    // Timed cinema boom hitting right as "THE LEGACY CONTINUES." locks & sweeps gold (+0.55s)
     const hitAt = now + 0.55
     const osc = ctx.createOscillator()
     const g = ctx.createGain()
@@ -708,7 +768,6 @@ class SpaceAudioEngine {
     osc.stop(hitAt + 1.45)
   }
 
-  /** HOOK 3: Hyperjump whoosh */
   onHyperjump() {
     if (!this.canFireSfx("hyperjump", 4500) || !this.ctx || !this.sfxBus) return
     const ctx = this.ctx
@@ -740,13 +799,11 @@ class SpaceAudioEngine {
     src.start(now)
   }
 
-  /** HOOK 4: Impact — low boom + crisp crack + procedural ConvolverNode reverb */
   onImpact() {
     if (!this.canFireSfx("impact", 5000) || !this.ctx || !this.sfxBus) return
     const ctx = this.ctx
     const now = ctx.currentTime
 
-    // Low tectonic boom
     const boom = ctx.createOscillator()
     const bGain = ctx.createGain()
     boom.type = "triangle"
@@ -760,7 +817,6 @@ class SpaceAudioEngine {
     boom.start(now)
     boom.stop(now + 1.6)
 
-    // High-energy transient crack -> dry + procedural reverb wet tail
     const crackLen = Math.floor(ctx.sampleRate * 0.22)
     const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate)
     const data = crackBuf.getChannelData(0)
@@ -775,10 +831,8 @@ class SpaceAudioEngine {
 
     const dryGain = ctx.createGain()
     dryGain.gain.value = 0.28
-
     const wetGain = ctx.createGain()
     wetGain.gain.value = 0.36
-
     const reverb = this.getReverb(ctx)
 
     crack.connect(hp)
@@ -790,7 +844,6 @@ class SpaceAudioEngine {
     crack.start(now)
   }
 
-  /** HOOK 5: UI tick (~1.2 kHz at -30 dB) and poster-rotate swish */
   onUi(kind: "tick" | "swish" = "tick") {
     if (!this.ctx || !this.sfxBus) return
     if (kind === "swish") {
@@ -828,7 +881,6 @@ class SpaceAudioEngine {
     osc.type = "sine"
     osc.frequency.setValueAtTime(1200, now)
     osc.frequency.exponentialRampToValueAtTime(1320, now + 0.032)
-    // -30 dB linear amplitude = 10^(-30/20) ~= 0.0316
     g.gain.setValueAtTime(0.0316, now)
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.042)
     osc.connect(g)
@@ -837,7 +889,6 @@ class SpaceAudioEngine {
     osc.stop(now + 0.048)
   }
 
-  // Compatibility aliases so existing components keep working seamlessly
   playChirp(_freq?: number) {
     void _freq
     this.onUi("tick")
@@ -846,19 +897,16 @@ class SpaceAudioEngine {
     this.onHyperjump()
   }
 
-  // ==================== BEAT-REACTIVE ANALYZER (<= 30 Hz, OFF IN LITE MODE) ====================
-
   private startBeatLoop() {
-    if (this.beatRaf || this.liteMode || typeof window === "undefined") return
+    if (this.beatRaf || this.liteMode || !isCapableForBeat() || typeof window === "undefined") return
     this.lastBeatTickMs = performance.now()
 
     const tick = (now: number) => {
-      if (!this.playing || this.muted || this.liteMode || document.hidden) {
+      if (!this.playing || this.muted || this.blocked || this.liteMode || document.hidden) {
         this.beatRaf = 0
         return
       }
 
-      // Cap update rate to <= 30 Hz (33.3 ms)
       if (now - this.lastBeatWriteMs >= 33 && this.analyser && this.freqBins && this.ctx) {
         const dt = Math.min(100, Math.max(16, now - this.lastBeatTickMs))
         this.lastBeatTickMs = now
@@ -866,21 +914,18 @@ class SpaceAudioEngine {
 
         this.analyser.getByteFrequencyData(this.freqBins)
 
-        // Low-band energy strictly under 200 Hz
         const binHz = this.ctx.sampleRate / this.analyser.fftSize
         const maxLowBin = Math.max(1, Math.min(this.freqBins.length - 1, Math.ceil(200 / binHz)))
         let lowSum = 0
         for (let i = 0; i <= maxLowBin; i++) lowSum += this.freqBins[i]
         const rawLow = Math.min(1, (lowSum / ((maxLowBin + 1) * 255)) * 1.45)
 
-        // Asymmetric smoothing: attack 40 ms, release 250 ms
         const tau = rawLow > this.smoothBeat ? 40 : 250
         const alpha = 1 - Math.exp(-dt / tau)
         this.smoothBeat += (rawLow - this.smoothBeat) * alpha
 
         document.documentElement.style.setProperty("--beat", this.smoothBeat.toFixed(3))
 
-        // 4 real frequency bands for the Nav equalizer (sub-200, 200-600, 600-2k, 2k-6k)
         const bandAvg = (loHz: number, hiHz: number) => {
           const a = Math.max(0, Math.floor(loHz / binHz))
           const b = Math.min(this.freqBins!.length - 1, Math.ceil(hiHz / binHz))
@@ -917,8 +962,6 @@ class SpaceAudioEngine {
     return this.eqBands
   }
 
-  // ==================== DEBUG OVERLAY API (~ KEY) ====================
-
   updateCueLoop(id: CueId, deltaStart: number, deltaEnd: number) {
     const idx = this.cues.findIndex((c) => c.id === id)
     if (idx < 0) return
@@ -949,7 +992,8 @@ class SpaceAudioEngine {
   getDebugSnapshot(): AudioDebugSnapshot {
     const current = this.getCue(this.activeCueId)
     return {
-      playing: this.playing && !this.muted,
+      playing: this.playing && !this.muted && !this.blocked,
+      blocked: this.blocked,
       fallbackMode: this.fallbackMode,
       currentAct: current.act,
       currentCueId: current.id,

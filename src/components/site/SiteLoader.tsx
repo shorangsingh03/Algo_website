@@ -1,13 +1,13 @@
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { MEDIA_CONFIG } from "@/config/media"
 import { activeSet, frameUrl } from "@/lib/frames"
 import { spaceAudio } from "@/lib/audio"
 import { useSiteExperience } from "@/lib/factionContext"
 
-const CONCURRENCY = 8
-const SAFETY_MS = 8500
-const READY_AFTER = MEDIA_CONFIG.preloadCount
+const CONCURRENCY = 6
+const SAFETY_MS = 8000
+const READY_AFTER = MEDIA_CONFIG.preloadCount // strictly first 60 frames before ENTER
 
 function detectTouch(): boolean {
   if (typeof window === "undefined") return false
@@ -24,6 +24,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   const [phase, setPhase] = useState<"loading" | "igniting" | "gone">("loading")
   const [isTouchOrMobile, setIsTouchOrMobile] = useState<boolean>(() => detectTouch())
 
+  // Remove inline HTML #boot-loader on the exact frame React paints SiteLoader (zero blank gap!)
+  useLayoutEffect(() => {
+    document.getElementById("boot-loader")?.remove()
+  }, [])
+
   useEffect(() => {
     const onResize = () => setIsTouchOrMobile(detectTouch())
     window.addEventListener("resize", onResize, { passive: true })
@@ -37,7 +42,8 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   useEffect(() => {
     void spaceAudio.preloadFirstCue()
 
-    const set = activeSet()
+    // Uses portrait-lite/v5 in lite mode or portrait/v5 on capable phones -> well under 1.5MB before ENTER
+    const set = activeSet(liteMode)
     const step = liteMode ? 2 : 1
     const priorityIndices: number[] = []
     const idleIndices: number[] = []
@@ -63,11 +69,15 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
       let iCursor = 0
       const schedule =
         typeof window.requestIdleCallback === "function"
-          ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 1500 })
-          : (cb: () => void) => window.setTimeout(cb, 120)
+          ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 1800 })
+          : (cb: () => void) => window.setTimeout(cb, 140)
 
       const pumpIdle = () => {
         if (cancelled || iCursor >= idleIndices.length) return
+        if (document.hidden) {
+          schedule(pumpIdle)
+          return
+        }
         const chunk = idleIndices.slice(iCursor, iCursor + 4)
         iCursor += 4
         void Promise.all(
@@ -187,7 +197,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
         </div>
       </div>
 
-      {/* Center Astrolabe sized from min(100vw, 100svh) on phones; desktop 24rem unchanged */}
       <div className="relative flex h-full w-full flex-col items-center justify-center px-5">
         <div
           className="relative flex items-center justify-center md:h-96 md:w-96"
@@ -328,7 +337,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
             )}
           </div>
 
-          {/* >=112px mobile / 144px desktop hit area around ENTER */}
           <button
             type="button"
             disabled={!ready}
