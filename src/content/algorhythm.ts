@@ -1,19 +1,19 @@
-// Content extracted from https://www.algorhythmvit.com/ (Tech Fest 2026).
-// Every string below is taken from the reference site. Nothing is invented.
+// SINGLE SOURCE OF TRUTH — ALGORHYTHM 2027 (Vidyalankar Institute of Technology, Mumbai)
+// Strict anti-duplication schema: missing facts are explicitly marked "TBA".
 
 export const FESTIVAL = {
   name: "ALGORHYTHM",
-  edition: "Tech Fest 2026",
+  edition: "Tech Fest 2027",
   organisation: "Vidyalankar Institute of Technology",
+  campusAddress: "Vidyalankar College Marg, Wadala (E), Mumbai",
   city: "Mumbai",
-  // The official site counted down to 28 January 2026, 09:00.
-  dateLabel: "28 January 2026",
-  dateISO: "2026-01-28",
+  dateLabel: "28 January 2027",
+  dateISO: "2027-01-28T09:00:00+05:30",
   startTime: "09:00",
   timeZone: "IST",
   tagline: "The ultimate convergence of technology and creativity.",
   metaDescription:
-    "The ultimate convergence of technology and creativity. Choose your allegiance and prove your skills in the annual College Tech Fest.",
+    "ALGORHYTHM 2027 is the annual technical festival of Vidyalankar Institute of Technology, Mumbai. Robotics, coding, and drone competitions on 28 January 2027, 09:00 IST.",
   social: {
     instagram:
       "https://www.instagram.com/technical_council.vit?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==",
@@ -24,13 +24,10 @@ export const FESTIVAL = {
 export const ABOUT_PARAGRAPHS: { text: string; highlight?: string }[] = [
   {
     highlight: "ALGORHYTHM",
-    text: "ALGORHYTHM - Vidyalankar Institute of Technology's flagship technical extravaganza. Where innovation meets competition, and the future of technology is shaped by brilliant minds.",
+    text: "ALGORHYTHM is Vidyalankar Institute of Technology's flagship technical festival — one focused day where engineers, builders, and programmers test real hardware and code under pressure.",
   },
   {
-    text: "More than just a fest, ALGORHYTHM is a battleground of intellect featuring cutting-edge competitions in AI/ML, blockchain, robotics, web development, and cybersecurity. Join thousands of technocrats, industry experts, and visionaries in this epic saga of technological supremacy.",
-  },
-  {
-    text: "Choose your faction, prove your mettle through hackathons, technical showcases, and innovation challenges. Whether you align with the Alliance of collaborative innovation or embrace the Empire's pursuit of technological dominance - your legend begins at VIT's most prestigious tech festival.",
+    text: "Choose your allegiance, inspect the dossiers in the Observation Deck, and check the Launch Manifest for live campus coordinates.",
   },
 ]
 
@@ -38,147 +35,227 @@ export type FactionId = "rebel" | "empire" | "neutral"
 
 export interface FestivalEvent {
   id: string
-  title: string
-  // Two sizes of the same poster: 640x800 for the card and 320x400 for a phone.
-  image: string
-  imageSmall: string
-  imageAlt: string
-  description: string
-  price: string
+  name: string
   faction: FactionId
-  registrationUrl: string
+  /** 12 words max */
+  hook: string
+  /** 2 lines max */
+  summary: string
+  signatureMoment: string
+  format: string
+  teamSize: string
+  fee: string
+  venue: string
+  slot: string
+  rulebookUrl?: string
+  formUrl: string
+  poster: string
+  posterSmall: string
+  posterAlt: string
+  starX: number
+  starY: number
 }
 
 export const FACTION_META: Record<
   FactionId,
-  { name: string; motto: string; accent: string; badge: string; dot: string }
+  {
+    name: string
+    motto: string
+    lore: string
+    hex: string
+    hexLight: string
+  }
 > = {
   rebel: {
     name: "The Alliance",
-    motto: "Guardians of peace",
-    accent: "text-[#9bb7c9]",
-    badge: "border-[#9bb7c9]/30 text-[#9bb7c9]",
-    dot: "bg-[#9bb7c9]",
+    motto: "Precision under pressure",
+    lore: "Collaborative engineering, steady control, and disciplined execution when conditions shift mid-run.",
+    hex: "#C7D8E8",
+    hexLight: "#E8F1F8",
   },
   empire: {
     name: "The Empire",
-    motto: "Power unlimited",
-    accent: "text-[#c9737f]",
-    badge: "border-[#c9737f]/30 text-[#c9737f]",
-    dot: "bg-[#c9737f]",
+    motto: "Relentless optimization",
+    lore: "Algorithmic dominance, ruthless speed, and zero wasted cycles from first compile to final bell.",
+    hex: "#E09A9E",
+    hexLight: "#F4CFD2",
   },
   neutral: {
     name: "Neutral",
-    motto: "Unaffiliated contenders",
-    accent: "text-[#b8ad98]",
-    badge: "border-[#b8ad98]/30 text-[#b8ad98]",
-    dot: "bg-[#b8ad98]",
+    motto: "Independent contenders",
+    lore: "Unaffiliated builders, drone pilots, and heavy-chassis squads answering only to the stopwatch.",
+    hex: "#E8B35A",
+    hexLight: "#F5D79E",
   },
 }
 
 export const EVENTS: FestivalEvent[] = [
   {
     id: "1",
-    title: "Aqua Surge",
-    image: "/posters/aqua.webp",
-    imageSmall: "/posters/aqua-320.webp",
-    imageAlt: "Aqua Surge poster, a water robotics competition at ALGORHYTHM 2026",
-    description:
-      "Aqua Surge is a water robotics competition that challenges teams to operate a boat-based robot.",
-    price: "₹200",
+    name: "Aqua Surge",
     faction: "rebel",
-    registrationUrl:
+    hook: "Steer a custom surface craft through tight water checkpoints.",
+    summary:
+      "Water robotics built around buoyancy, sealed drive electronics, and clean hydro turns across an open tank course.",
+    signatureMoment: "Holding a straight wake through cross-ripples from rival hulls.",
+    format: "Boat-based water robotics",
+    teamSize: "TBA",
+    fee: "₹200",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSdDFDvF5CTE2-s1uRqdpeJ84kVBNW0BZGjW4y4tlc7QjDFkJQ/viewform",
+    poster: "/posters/aqua.webp",
+    posterSmall: "/posters/aqua-320.webp",
+    posterAlt: "Aqua Surge competition poster",
+    starX: 16,
+    starY: 32,
   },
   {
     id: "2",
-    title: "Codeathon",
-    image: "/posters/codeathon.webp",
-    imageSmall: "/posters/codeathon-320.webp",
-    imageAlt: "Codeathon poster, a coding competition at ALGORHYTHM 2026",
-    description:
-      "Experience the power of the dark side of programming. Learn advanced algorithms and data structures.",
-    price: "₹400",
+    name: "Codeathon",
     faction: "empire",
-    registrationUrl: "https://tinyurl.com/5bhsh5n3",
+    hook: "Race the clock on raw algorithms and data structures.",
+    summary:
+      "Competitive programming where clean complexity bounds and bug-free edge cases decide the leaderboard.",
+    signatureMoment: "A last-minute green verdict that jumps your squad ten ranks.",
+    format: "Algorithmic programming",
+    teamSize: "TBA",
+    fee: "₹400",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl: "https://tinyurl.com/5bhsh5n3",
+    poster: "/posters/codeathon.webp",
+    posterSmall: "/posters/codeathon-320.webp",
+    posterAlt: "Codeathon competition poster",
+    starX: 74,
+    starY: 22,
   },
   {
     id: "3",
-    title: "Drone Dynamics",
-    image: "/posters/drone.webp",
-    imageSmall: "/posters/drone-320.webp",
-    imageAlt: "Drone Dynamics poster, a racing drone competition at ALGORHYTHM 2026",
-    description:
-      "Design and build a high-speed, stable racing drone optimized for agility and control.",
-    price: "₹350",
+    name: "Drone Dynamics",
     faction: "neutral",
-    registrationUrl:
+    hook: "Thread a tuned racing quad through narrow aerial gates.",
+    summary:
+      "High-speed multirotor flight demanding sharp PID tuning, throttle discipline, and crisp recovery at altitude.",
+    signatureMoment: "Diving cleanly through the final gate at full throttle without clipping a prop.",
+    format: "Racing drone time trial",
+    teamSize: "TBA",
+    fee: "₹350",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSfW9LM5B_FDDSQHUtejVhDSsPFy_jqJj2a5yRUD93TPANEeGg/viewform",
+    poster: "/posters/drone.webp",
+    posterSmall: "/posters/drone-320.webp",
+    posterAlt: "Drone Dynamics competition poster",
+    starX: 38,
+    starY: 24,
   },
   {
     id: "4",
-    title: "Robo Kick",
-    image: "/posters/kick.webp",
-    imageSmall: "/posters/kick-320.webp",
-    imageAlt: "Robo Kick poster, a robot football competition at ALGORHYTHM 2026",
-    description:
-      "To design, build, and program autonomous or remotely controlled robots capable of navigating a soccer field, demonstrating technical skills in robotics, teamwork, and strategic thinking to compete in a thrilling, goal-oriented game of soccer. The event aims to foster innovation, creativity, and problem-solving abilities while promoting interest in robotics and engineering among participants.",
-    price: "₹350",
+    name: "Robo Kick",
     faction: "neutral",
-    registrationUrl:
+    hook: "Program or pilot mechanical strikers in live turf football.",
+    summary:
+      "Head-to-head robotic soccer combining chassis maneuverability, ball control, and tactical team defense.",
+    signatureMoment: "Deflecting a dead-center shot and countering into an open net.",
+    format: "Autonomous or RC robot football",
+    teamSize: "TBA",
+    fee: "₹350",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSfGWYSlmgLzkZfWnqjWVP_gUGGDOv2FJxTuSYEIbC6AuU6sIQ/viewform",
+    poster: "/posters/kick.webp",
+    posterSmall: "/posters/kick-320.webp",
+    posterAlt: "Robo Kick competition poster",
+    starX: 52,
+    starY: 44,
   },
   {
     id: "5",
-    title: "Maze Maverick",
-    image: "/posters/maze.webp",
-    imageSmall: "/posters/maze-320.webp",
-    imageAlt: "Maze Maverick poster, an autonomous maze robot competition at ALGORHYTHM 2026",
-    description:
-      "In this competition the participant, or team of participants, must design and build an autonomous robotic “mouse” capable of traversing a maze of standard dimensions from a specified corner to the other corner in the shortest time possible.",
-    price: "₹200",
+    name: "Maze Maverick",
     faction: "empire",
-    registrationUrl:
+    hook: "Release an autonomous mouse to crack an unseen labyrinth.",
+    summary:
+      "An autonomous micromouse maps a standard maze corner-to-corner and executes its fastest calculated solve.",
+    signatureMoment: "Switching from cautious flood-fill mapping to a full-speed diagonal sprint.",
+    format: "Autonomous micromouse",
+    teamSize: "TBA",
+    fee: "₹200",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSelyhoyvkUrtq9cUsMf7NnjcYeBi0FWM9IR8k6ZmKAhhHufdg/viewform",
+    poster: "/posters/maze.webp",
+    posterSmall: "/posters/maze-320.webp",
+    posterAlt: "Maze Maverick competition poster",
+    starX: 84,
+    starY: 54,
   },
   {
     id: "6",
-    title: "Mech Velocity",
-    image: "/posters/mech.webp",
-    imageSmall: "/posters/mech-320.webp",
-    imageAlt: "Mech Velocity poster, a robot course competition at ALGORHYTHM 2026",
-    description:
-      "The objectives are to build a fast, reliable, and agile robot capable of navigating a challenging course autonomously or remotely. Key goals include optimizing navigation, ensuring durability, and incorporating innovative sensors and technologies for real-time decision-making. Teams should also focus on efficiency, adaptability to changing conditions, and adherence to safety and competition rules. Additionally, creative design and strong teamwork are essential for achieving a competitive edge.",
-    price: "₹350",
+    name: "Mech Velocity",
     faction: "neutral",
-    registrationUrl:
+    hook: "Push a fast chassis across unforgiving terrain and ramps.",
+    summary:
+      "An all-terrain robot course rewarding torque, suspension durability, and split-second navigation under pressure.",
+    signatureMoment: "Clearing the steepest incline without stalling a single motor.",
+    format: "Autonomous or RC obstacle course",
+    teamSize: "TBA",
+    fee: "₹350",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSc8sK6LVkoxdrWcGbHJfVHIsETRaLTrnh3M6Sv-EI6w-DhWWQ/viewform",
+    poster: "/posters/mech.webp",
+    posterSmall: "/posters/mech-320.webp",
+    posterAlt: "Mech Velocity competition poster",
+    starX: 34,
+    starY: 66,
   },
   {
     id: "7",
-    title: "Path Blitz",
-    image: "/posters/path.webp",
-    imageSmall: "/posters/path-320.webp",
-    imageAlt: "Path Blitz poster, a line follower robot competition at ALGORHYTHM 2026",
-    description:
-      "The objective of PATH BLITZ is to design and build a fast, precise, and reliable autonomous line follower robot capable of accurately detecting and following a predefined line path on the arena. Teams are expected to optimize sensor calibration, control algorithms, and mechanical stability to complete the track in the least possible time without human intervention. Emphasis is placed on accuracy, consistency, smooth motion, and adherence to all safety and competition rules. Innovation in sensing and control strategies is encouraged to gain a competitive edge.",
-    price: "₹200",
+    name: "Path Blitz",
     faction: "neutral",
-    registrationUrl:
+    hook: "Lock optical sensors onto a high-speed autonomous track.",
+    summary:
+      "Pure line-following speed where sensor calibration and smooth control loops separate podium finishes from overshoots.",
+    signatureMoment: "Snapping cleanly through an acute hairpin without losing the line.",
+    format: "Autonomous line follower",
+    teamSize: "TBA",
+    fee: "₹200",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/d/e/1FAIpQLSdGJD76KQlH-oWZ8BejqlyxizioJ7ZZwOfRvKP5zYnoCotWXg/viewform",
+    poster: "/posters/path.webp",
+    posterSmall: "/posters/path-320.webp",
+    posterAlt: "Path Blitz competition poster",
+    starX: 50,
+    starY: 78,
   },
   {
     id: "8",
-    title: "Steel Striker",
-    image: "/posters/steel.webp",
-    imageSmall: "/posters/steel-320.webp",
-    imageAlt: "Steel Striker poster, a robot battle competition at ALGORHYTHM 2026",
-    description:
-      "To design and construct autonomous or remotely controlled robots that can compete in a head-to-head battle to push their opponent out of a designated arena (the “dohyo”). The event aims to encourage creativity, engineering skills, and strategic problem-solving while fostering a spirit of innovation, teamwork, and sportsmanship in robotics enthusiasts.",
-    price: "₹300",
+    name: "Steel Striker",
     faction: "neutral",
-    registrationUrl:
+    hook: "Hold the dohyo ring in head-to-head mechanical sumo.",
+    summary:
+      "Direct robotic ring combat engineered for low-center grip, wedge geometry, and relentless pushing power.",
+    signatureMoment: "Getting your wedge under a heavier rival at the white boundary line.",
+    format: "Autonomous or RC dohyo battle",
+    teamSize: "TBA",
+    fee: "₹300",
+    venue: "TBA",
+    slot: "TBA",
+    formUrl:
       "https://docs.google.com/forms/u/0/d/e/1FAIpQLSdT4zLpvt9PaR6s3JftPrMNM4oaVm4dthVR6gVMgyF7Yaz1Mw/viewform",
+    poster: "/posters/steel.webp",
+    posterSmall: "/posters/steel-320.webp",
+    posterAlt: "Steel Striker competition poster",
+    starX: 66,
+    starY: 68,
   },
 ]
 
@@ -189,8 +266,6 @@ export interface CommitteeContact {
   phone: string
 }
 
-// Only the three contacts published on /contact. The public /team page lists
-// placeholder character names, so no other names are reproduced here.
 export const COMMITTEE: CommitteeContact[] = [
   {
     name: "Durgesh Dere",
@@ -200,62 +275,101 @@ export const COMMITTEE: CommitteeContact[] = [
   },
   {
     name: "Rahul Ambhore",
-    role: "Jt Secretary",
+    role: "Joint Secretary",
     email: "rahul.ambhore@vit.edu.in",
     phone: "+91 93567 52336",
   },
   {
     name: "Siddhesh Rajguru",
-    role: "Jt Secretary",
+    role: "Joint Secretary",
     email: "siddhesh.rajguru@vit.edu.in",
     phone: "+91 93248 73439",
   },
 ]
 
-// Three sizes per photo: 400 and 800 for the grid, 1600 for the full view.
+export interface SponsorSlot {
+  name: string
+  tier: string
+  monogram: string
+  logoUrl?: string
+  logoAlt: string
+}
+
+export const SPONSORS: SponsorSlot[] = [
+  {
+    name: "Vidyalankar Institute of Technology",
+    tier: "Host Institution",
+    monogram: "VIT",
+    logoAlt: "Vidyalankar Institute of Technology official emblem",
+  },
+  {
+    name: "Technical Council VIT",
+    tier: "Organizing Body",
+    monogram: "TC",
+    logoAlt: "Technical Council VIT official emblem",
+  },
+  {
+    name: "Title Partner",
+    tier: "2027 Partner Slot",
+    monogram: "TBA",
+    logoAlt: "ALGORHYTHM 2027 Title Partner slot",
+  },
+  {
+    name: "Associate Partner",
+    tier: "2027 Partner Slot",
+    monogram: "TBA",
+    logoAlt: "ALGORHYTHM 2027 Associate Partner slot",
+  },
+]
+
 export const GALLERY: { src: string; srcSmall: string; srcLarge: string; alt: string }[] =
   Array.from({ length: 20 }, (_, i) => ({
     src: `/gallery/g${i + 1}-800.webp`,
     srcSmall: `/gallery/g${i + 1}-400.webp`,
     srcLarge: `/gallery/g${i + 1}-1600.webp`,
-    alt: `ALGORHYTHM festival photo ${i + 1}`,
+    alt: `ALGORHYTHM festival floor photograph ${i + 1}`,
   }))
 
-export const FAQ: { question: string; answer: string }[] = [
+export interface FaqEntry {
+  question: string
+  answer: string
+  linkHref?: string
+  linkLabel?: string
+}
+
+export const FAQ: FaqEntry[] = [
   {
-    question: "What is Algorhythm?",
+    question: "How do I register for a competition?",
     answer:
-      "Algorhythm is the annual technical festival of Vidyalankar Institute of Technology, Mumbai. It runs competitions in AI/ML, blockchain, robotics, web development and cybersecurity.",
+      "Open any mission poster in the Observation Deck to review its format, squad requirements, and entry pass, then use the Register link inside its dossier to submit the official form.",
+    linkHref: "#events",
+    linkLabel: "Open Observation Deck",
   },
   {
-    question: "When does Algorhythm 2026 take place?",
+    question: "Where can I check campus reporting times and arena rooms?",
     answer:
-      "It starts on 28 January 2026 at 09:00 IST.",
+      "All festival timings, reporting windows, and room allocations are published in one place on the Launch Manifest as they lock in.",
+    linkHref: "#schedule",
+    linkLabel: "View Launch Manifest",
   },
   {
-    question: "Where is the festival held?",
+    question: "What are the general squad and eligibility rules?",
     answer:
-      "At Vidyalankar Institute of Technology, Mumbai. No street address is listed.",
+      "Carry a valid college ID card on launch day. Hardware inspections and exact team size limits are listed inside each competition's Mission Dossier and rulebook.",
+    linkHref: "#events",
+    linkLabel: "Inspect Mission Dossiers",
   },
   {
-    question: "Which events can I take part in?",
+    question: "Are participation and merit certificates provided?",
     answer:
-      "There are eight events: Aqua Surge, Codeathon, Drone Dynamics, Robo Kick, Maze Maverick, Mech Velocity, Path Blitz and Steel Striker.",
+      "Certificate distribution details and award handoffs are announced on campus by the Technical Council at the close of each competition. Exact breakdown is TBA.",
   },
   {
-    question: "How do I register?",
+    question: "Who do I contact for registration or hardware clarifications?",
     answer:
-      "Each event card has a Register button that opens that event's registration form. Most forms are Google Forms, and Codeathon uses a short link.",
-  },
-  {
-    question: "What does it cost to enter?",
-    answer:
-      "Event entry fees range from ₹200 to ₹400. The exact fee is shown on each event card: ₹200 for Aqua Surge, Maze Maverick and Path Blitz, ₹300 for Steel Striker, ₹350 for Drone Dynamics, Robo Kick and Mech Velocity, and ₹400 for Codeathon.",
-  },
-  {
-    question: "Who do I contact for help?",
-    answer:
-      "Contact the Technical Council office bearers listed in the committee section. Durgesh Dere is the Secretary, and Rahul Ambhore and Siddhesh Rajguru are Joint Secretaries.",
+      "Reach out directly to the Technical Council office bearers listed in the Closing Credits via email or phone for any rulebook, power supply, or squad changes.",
+    linkHref: "#committee",
+    linkLabel: "Contact Office Bearers",
   },
 ]
 
@@ -265,26 +379,14 @@ export interface NavItem {
   index: string
 }
 
-// The footer uses longer anchor text than the top bar, so a search engine can
-// read what each section holds from the link alone.
 export const FOOTER_LINKS: NavItem[] = [
-  { id: "about", label: "About ALGORHYTHM 2026", index: "01" },
-  { id: "events", label: "Events and entry fees", index: "02" },
-  { id: "factions", label: "Alliance and Empire factions", index: "03" },
-  { id: "schedule", label: "Date, time and venue", index: "04" },
-  { id: "gallery", label: "Festival photos", index: "05" },
-  { id: "committee", label: "Technical Council contacts", index: "06" },
-  { id: "faq", label: "Festival FAQ", index: "07" },
-  { id: "contact", label: "Contact and registration", index: "08" },
+  { id: "about", label: "Briefing", index: "II" },
+  { id: "factions", label: "Allegiance", index: "III" },
+  { id: "events", label: "Observation Deck", index: "IV" },
+  { id: "schedule", label: "Launch Manifest", index: "V" },
+  { id: "gallery", label: "Archive", index: "V" },
+  { id: "committee", label: "Credits", index: "VI" },
+  { id: "faq", label: "FAQ", index: "VI" },
 ]
 
-export const NAV_ITEMS: NavItem[] = [
-  { id: "about", label: "About", index: "01" },
-  { id: "events", label: "Events", index: "02" },
-  { id: "factions", label: "Factions", index: "03" },
-  { id: "schedule", label: "Schedule", index: "04" },
-  { id: "gallery", label: "Gallery", index: "05" },
-  { id: "committee", label: "Committee", index: "06" },
-  { id: "faq", label: "FAQ", index: "07" },
-  { id: "contact", label: "Contact", index: "08" },
-]
+export const NAV_ITEMS: NavItem[] = FOOTER_LINKS

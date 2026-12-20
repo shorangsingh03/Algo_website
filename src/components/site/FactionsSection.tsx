@@ -1,56 +1,146 @@
-import { cn } from "@/lib/utils"
+import { AnimatePresence, motion } from "framer-motion"
+import { ArrowUpRight } from "lucide-react"
 import { EVENTS, FACTION_META, type FactionId } from "@/content/algorhythm"
-import SectionHeading from "./SectionHeading"
+import { spaceAudio } from "@/lib/audio"
+import { useSiteExperience } from "@/lib/factionContext"
 
 const ORDER: FactionId[] = ["rebel", "empire", "neutral"]
 
 export default function FactionsSection() {
+  const { faction, setFaction } = useSiteExperience()
+  const meta = FACTION_META[faction]
+  const factionEvents = EVENTS.filter((e) => e.faction === faction)
+
+  const jumpToEventPoster = (eventId: string) => {
+    spaceAudio.onUi("tick")
+    window.dispatchEvent(new CustomEvent("algorhythm:select-event", { detail: { id: eventId } }))
+    const target = document.getElementById("events")
+    target?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
+
   return (
     <section
       id="factions"
-      className="scroll-mt-20 border-t border-paper/10 py-20 sm:py-28"
+      data-frame-start="198"
+      data-frame-end="218"
+      className="cv-section relative flex min-h-[100svh] items-center px-6 pb-24 pt-32 sm:px-10 lg:px-16"
     >
-      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">
-        <SectionHeading
-          title="Alliance, Empire or neutral."
-          description="Each event sits in one faction. The lists below show which events belong to each side."
-        />
+      {/* Single clean layer — zero sticky duplication or ghosted headings */}
+      <div className="relative z-10 mx-auto w-full max-w-[1360px]">
+        <motion.div
+          initial={{ opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.25 }}
+          transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="local-text-scrim max-w-2xl">
+            <span className="font-mono-hud text-[11px] uppercase tracking-[0.3em] text-stellar">
+              III · Allegiance
+            </span>
 
-        <div className="mt-12 grid grid-cols-1 gap-10 lg:grid-cols-3 lg:gap-12">
-          {ORDER.map((id) => {
-            const faction = FACTION_META[id]
-            const events = EVENTS.filter((event) => event.faction === id)
-            return (
-              <div key={id} className="border-t-2 border-paper/15 pt-5">
-                <div className="flex items-center gap-2">
-                  <span className={cn("h-2 w-2", faction.dot)} />
-                  <span className={cn("text-[13px] font-medium", faction.accent)}>
-                    {faction.name}
-                  </span>
-                </div>
-                <p className="mt-1 text-[13px] text-paper/55">{faction.motto}</p>
+            <h2 className="font-cinema cinema-legible mt-4 text-[clamp(2rem,4.4vw,3.5rem)] font-extralight leading-[1.1] tracking-[-0.02em] text-starlight">
+              Choose your <strong className="font-bold text-white">side</strong> — the ship remembers.
+            </h2>
 
-                <ul className="mt-5 divide-y divide-paper/10 border-b border-paper/10">
-                  {events.map((event) => (
-                    <li key={event.id} className="flex items-baseline justify-between gap-3 py-2.5">
-                      <span className="text-sm text-paper/90">{event.title}</span>
-                      <span className="shrink-0 text-sm tabular-nums text-paper/55">
-                        {event.price}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+            <p className="font-cinema cinema-legible mt-4 max-w-[50ch] text-[15px] font-normal leading-relaxed text-starlight/90 sm:text-base">
+              Pick a faction to tint the vessel&apos;s instruments and stamp your Crew Boarding Pass.
+            </p>
+          </div>
 
-                <a
-                  href="#events"
-                  className="mt-4 inline-flex min-h-11 items-center text-[13px] font-medium text-ember underline decoration-ember/40 underline-offset-4 transition hover:decoration-ember"
+          {/* 3-Column Philosophy Picker: Selected = full opacity + 2px gold underline; Unselected >= 4.5:1 contrast */}
+          <div className="local-text-scrim torch-ui mt-10 grid grid-cols-1 gap-8 border-y border-starlight/16 py-7 md:grid-cols-3">
+            {ORDER.map((id) => {
+              const item = FACTION_META[id]
+              const active = faction === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => {
+                    setFaction(id)
+                    spaceAudio.onUi("tick")
+                  }}
+                  className="group flex flex-col justify-between text-left focus:outline-none"
                 >
-                  View matching events
-                </a>
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`font-mono-hud text-[11px] uppercase tracking-[0.22em] ${
+                          active ? "text-[#E8B35A]" : "text-[#CFCAC0]"
+                        }`}
+                      >
+                        {item.motto}
+                      </span>
+                      <span
+                        className={`font-mono-hud text-[11px] uppercase tracking-[0.18em] ${
+                          active ? "font-medium text-[#E8B35A]" : "text-[#B8B3A9]"
+                        }`}
+                      >
+                        {active ? "Selected" : "Select"}
+                      </span>
+                    </div>
+
+                    <p
+                      className={`font-cinema cinema-legible mt-2 text-2xl font-semibold tracking-[-0.015em] transition-colors ${
+                        active ? "text-white" : "text-[#DCD8CE] group-hover:text-white"
+                      }`}
+                    >
+                      {item.name}
+                    </p>
+
+                    <p
+                      className={`cinema-legible mt-2 text-[15px] font-normal leading-relaxed ${
+                        active ? "text-starlight" : "text-[#C8C3B9]"
+                      }`}
+                    >
+                      {item.lore}
+                    </p>
+                  </div>
+
+                  {/* Unmistakable 2px gold underline on active faction */}
+                  <div
+                    className={`mt-6 w-full transition-all duration-300 ${
+                      active ? "h-[2px] bg-[#E8B35A]" : "h-px bg-starlight/25 group-hover:bg-starlight/55"
+                    }`}
+                  />
+                </button>
+              )
+            })}
+          </div>
+
+          {/* Event NAMES ONLY — zero fees, zero venues, zero descriptions */}
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={faction}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+              className="local-text-scrim mt-8"
+            >
+              <p className="font-mono-hud pb-3 text-[11px] uppercase tracking-[0.22em] text-starlight/80">
+                {meta.name} · Aligned Roster
+              </p>
+
+              <div className="torch-ui grid grid-cols-1 gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+                {factionEvents.map((ev) => (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => jumpToEventPoster(ev.id)}
+                    className="group flex min-h-12 items-center justify-between gap-4 border-b border-starlight/16 py-3.5 text-left transition hover:border-stellar"
+                  >
+                    <span className="cinema-legible text-[15px] font-medium text-starlight transition group-hover:text-stellarlight">
+                      {ev.name}
+                    </span>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-starlight/65 transition group-hover:text-stellar" />
+                  </button>
+                ))}
               </div>
-            )
-          })}
-        </div>
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
       </div>
     </section>
   )

@@ -4,13 +4,17 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Warm film palette taken from the hero footage: airlock white, lunar
-        // grey, Mars rust.
-        ink: "#0a0908",
-        surface: "#141110",
-        paper: "#f4ede1",
-        ember: "#e0703d",
-        emberlight: "#f2a184",
+        void: "#050505",
+        cosmos: "#0b0b0d",
+        starlight: "#F3EFE6",
+        stellar: "var(--accent, #E8B35A)",
+        stellarlight: "var(--accent-light, #F5D79E)",
+        // Compatibility aliases
+        ink: "#050505",
+        surface: "#0b0b0d",
+        paper: "#F3EFE6",
+        ember: "var(--accent, #E8B35A)",
+        emberlight: "var(--accent-light, #F5D79E)",
       },
     },
   },

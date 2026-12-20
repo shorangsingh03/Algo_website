@@ -1,0 +1,44 @@
+﻿[
+  {
+    "id": "singularity",
+    "act": "I · Singularity",
+    "file": "/audio/cues/cue1_singularity.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 24.2
+  },
+  {
+    "id": "plunge_hyperjump",
+    "act": "II-III · Plunge & Jump",
+    "file": "/audio/cues/cue2_plunge_hyperjump.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 29.2
+  },
+  {
+    "id": "observation",
+    "act": "IV · Observation Deck",
+    "file": "/audio/cues/cue3_observation.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 29.2
+  },
+  {
+    "id": "rising",
+    "act": "IV-V · Rising Tension",
+    "file": "/audio/cues/cue4_rising.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 24.2
+  },
+  {
+    "id": "impact",
+    "act": "V · Core Impact",
+    "file": "/audio/cues/cue5_impact.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 29.2
+  },
+  {
+    "id": "finale",
+    "act": "VI · New Horizon",
+    "file": "/audio/cues/cue6_finale.mp3",
+    "loopStart": 0.8,
+    "loopEnd": 27.2
+  }
+]

@@ -3,13 +3,10 @@
   min-height: 100svh;
 }
 
-.cursor-dot {
-  border: 1px solid #0a0908;
-  border-radius: 50%;
-  background: #e0703d;
-  box-shadow: 0 0 0 1px #e0703d;
-  transition: border-radius 140ms ease, background-color 140ms ease,
-    border-color 140ms ease;
+.cursor-reticle {
+  border: 1px solid rgba(243, 239, 230, 0.55);
+  box-shadow: 0 0 18px rgba(243, 239, 230, 0.16);
+  transition: border-radius 180ms ease, border-color 180ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
@@ -17,7 +14,6 @@
   .cursor-stage * {
     cursor: none !important;
   }
-
   .cursor-stage input,
   .cursor-stage textarea,
   .cursor-stage [contenteditable="true"] {

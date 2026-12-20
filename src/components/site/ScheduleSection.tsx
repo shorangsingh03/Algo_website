@@ -1,61 +1,95 @@
+import { motion } from "framer-motion"
 import { EVENTS, FESTIVAL } from "@/content/algorhythm"
-import SectionHeading from "./SectionHeading"
-
-const WHEN = [
-  { term: "Festival date", value: FESTIVAL.dateLabel },
-  { term: "Start time", value: `${FESTIVAL.startTime} ${FESTIVAL.timeZone}` },
-  { term: "Venue", value: `${FESTIVAL.organisation}, ${FESTIVAL.city}` },
-]
 
 export default function ScheduleSection() {
   return (
     <section
       id="schedule"
-      className="scroll-mt-20 border-t border-paper/10 py-20 sm:py-28"
+      data-frame-start="324"
+      data-frame-end="352"
+      className="cv-section relative flex min-h-[100svh] items-center px-6 pb-24 pt-32 sm:px-10 lg:px-16"
     >
-      <div className="mx-auto grid w-full max-w-7xl grid-cols-1 gap-12 px-5 sm:px-8 lg:grid-cols-12 lg:gap-16">
-        <div className="lg:col-span-5">
-          <SectionHeading
-            title="When and where"
-            description="The festival runs on one day at the Vidyalankar Institute of Technology in Mumbai."
-          />
+      {/* ONLY place on the site for per-event Slot Time and Campus Venue (no fees or descriptions) */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.25 }}
+        transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
+        className="relative z-10 mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-12 lg:grid-cols-12"
+      >
+        {/* Fest-level Launch Block */}
+        <div className="local-text-scrim lg:col-span-5">
+          <span className="font-mono-hud text-[11px] uppercase tracking-[0.3em] text-stellar">
+            V · Launch Manifest
+          </span>
+          <h2 className="font-cinema cinema-legible mt-4 text-[clamp(2rem,4.4vw,3.4rem)] font-extralight leading-[1.1] tracking-[-0.02em] text-starlight">
+            One launch <strong className="font-bold text-white">window</strong>.
+          </h2>
 
-          <dl className="mt-8 border-t border-paper/15">
-            {WHEN.map((item) => (
-              <div key={item.term} className="border-b border-paper/10 py-3.5">
-                <dt className="text-[13px] text-paper/55">{item.term}</dt>
-                <dd className="mt-0.5 text-sm font-medium text-paper">{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <p className="mt-5 text-[13px] leading-relaxed text-paper/55">
-            Round-wise timings are not listed.
-          </p>
-        </div>
-
-        <div className="lg:col-span-7">
-          <div className="border-t border-paper/15">
-            <div className="flex items-center justify-between border-b border-paper/10 py-3 text-[13px] text-paper/55">
-              <span>Event</span>
-              <span>Entry fee</span>
+          <dl className="torch-ui mt-8 border-t border-starlight/20">
+            <div className="border-b border-starlight/16 py-4">
+              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/70">
+                Date
+              </dt>
+              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
+                {FESTIVAL.dateLabel}
+              </dd>
             </div>
-            <ul className="divide-y divide-paper/[0.07]">
-              {EVENTS.map((event) => (
-                <li key={event.id} className="flex items-baseline justify-between gap-4 py-3.5">
-                  <span className="text-sm font-medium text-paper/90">{event.title}</span>
-                  <span className="shrink-0 text-sm tabular-nums text-paper/60">
-                    {event.price}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <p className="mt-4 text-[13px] text-paper/55">
-            All eight events run on {FESTIVAL.dateLabel}.
-          </p>
+            <div className="border-b border-starlight/16 py-4">
+              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/70">
+                Start Time
+              </dt>
+              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
+                {FESTIVAL.startTime} {FESTIVAL.timeZone}
+              </dd>
+            </div>
+            <div className="border-b border-starlight/16 py-4">
+              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/70">
+                Campus Venue
+              </dt>
+              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
+                {FESTIVAL.organisation}, {FESTIVAL.campusAddress}
+              </dd>
+            </div>
+          </dl>
         </div>
-      </div>
+
+        {/* Compact Event Index: Name + Slot + Venue ONLY */}
+        <div className="local-text-scrim lg:col-span-7">
+          <div className="font-mono-hud grid grid-cols-[1fr_auto_auto] gap-4 border-b border-starlight/20 pb-3 text-[11px] uppercase tracking-[0.2em] text-starlight/70">
+            <span>Event</span>
+            <span className="text-right">Slot</span>
+            <span className="w-20 text-right sm:w-28">Venue</span>
+          </div>
+
+          <ul className="torch-ui divide-y divide-starlight/16">
+            {EVENTS.map((ev, idx) => (
+              <li
+                key={ev.id}
+                id={`schedule-row-${ev.id}`}
+                className="grid min-h-12 scroll-mt-28 grid-cols-[1fr_auto_auto] items-baseline gap-4 py-3.5"
+              >
+                <span className="min-w-0 truncate">
+                  <span className="font-mono-hud mr-3 text-[11px] text-starlight/55">
+                    0{idx + 1}
+                  </span>
+                  <span className="cinema-legible text-[15px] font-medium text-starlight sm:text-base">
+                    {ev.name}
+                  </span>
+                </span>
+
+                <span className="font-mono-hud text-right text-xs text-stellarlight">
+                  {ev.slot}
+                </span>
+
+                <span className="font-mono-hud w-20 truncate text-right text-xs text-starlight/80 sm:w-28">
+                  {ev.venue}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </motion.div>
     </section>
   )
 }

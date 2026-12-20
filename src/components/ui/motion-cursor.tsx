@@ -1,236 +1,171 @@
 "use client"
 
-import {
-  createContext, useContext, useEffect, useRef, useState,
-  type CSSProperties, type ReactNode, type RefObject,
-} from "react"
-import { motion, useMotionValue, useSpring, type Variants } from "motion/react"
-import "./motion-cursor-utils/index.css"
+import { useEffect, useRef, type ReactNode } from "react"
+import { useSiteExperience } from "@/lib/factionContext"
 
-type Kind = "default" | "text" | "magnetic"
-type CursorState = {
-  stageRef: RefObject<HTMLDivElement | null>
-  kind: Kind
-  caret: number
-  targetBoundingBox: DOMRect | null
-  pressed: boolean
-  zone: string | null
-}
-const CursorCtx = createContext<CursorState | null>(null)
-
-function useCursorState() {
-  const context = useContext(CursorCtx)
-  if (!context) throw new Error("Cursor must render inside Stage")
-  return context
-}
-
-function Stage({ children, className = "cursor-stage" }: { children: ReactNode; className?: string }) {
-  const stageRef = useRef<HTMLDivElement>(null)
-  const [kind, setKind] = useState<Kind>("default")
-  const [caret, setCaret] = useState(18)
-  const [targetBoundingBox, setTarget] = useState<DOMRect | null>(null)
-  const [pressed, setPressed] = useState(false)
-  const [zone, setZone] = useState<string | null>(null)
-  const setTargetElement = (element: HTMLElement | null) => {
-    const rect = element?.getBoundingClientRect() ?? null
-    setTarget((current) =>
-      current && rect && current.left === rect.left && current.top === rect.top &&
-      current.width === rect.width && current.height === rect.height
-        ? current
-        : rect,
-    )
-  }
-
-  return (
-    <CursorCtx.Provider value={{ stageRef, kind, caret, targetBoundingBox, pressed, zone }}>
-      <div
-        ref={stageRef}
-        className={className}
-        onPointerDown={() => setPressed(true)}
-        onPointerUp={() => setPressed(false)}
-        onPointerLeave={() => {
-          setPressed(false)
-          setKind("default")
-          setTarget(null)
-          setZone(null)
-        }}
-        onPointerMove={(event) => {
-          const target = event.target as HTMLElement
-          const zoneElement = target.closest("[data-cursor-zone]") as HTMLElement | null
-          setZone(zoneElement?.dataset.cursorZone ?? null)
-          const magnetic = target.closest("[data-magnetic]") as HTMLElement | null
-          if (magnetic) {
-            setKind("magnetic")
-            setTargetElement(magnetic)
-            return
-          }
-          const text = target.closest("[data-cursor-text]") as HTMLElement | null
-          if (text) {
-            const lineHeight = parseFloat(getComputedStyle(text).lineHeight)
-            setCaret(Number.isFinite(lineHeight) ? lineHeight : 18)
-            setKind("text")
-            setTargetElement(text)
-            return
-          }
-          setKind("default")
-          setTargetElement(null)
-        }}
-      >
-        {children}
-      </div>
-    </CursorCtx.Provider>
-  )
-}
-
-function Cursor({
-  follow = false,
-  offset = { x: 0, y: 0 },
-  spring: springConfig,
-  magnetic,
-  variants = {},
-  style,
-  className,
-  children,
-}: {
-  follow?: boolean
-  offset?: { x: number; y: number }
-  spring?: { stiffness?: number; damping?: number }
-  magnetic?: boolean | { morph?: boolean; snap?: number }
-  variants?: Variants
-  style?: CSSProperties
-  className?: string
-  children?: ReactNode
-}) {
-  const { stageRef, kind, caret, targetBoundingBox, pressed } = useCursorState()
-  const pointerX = useMotionValue(0)
-  const pointerY = useMotionValue(0)
-  const rawX = useMotionValue(0)
-  const rawY = useMotionValue(0)
-  const baseWidth = Number(style?.width ?? 16)
-  const baseHeight = Number(style?.height ?? 16)
-  const width = useMotionValue(baseWidth)
-  const height = useMotionValue(baseHeight)
-  const springOptions = springConfig ?? (follow ? { stiffness: 140, damping: 18 } : { stiffness: 900, damping: 55 })
-  const x = useSpring(rawX, springOptions)
-  const y = useSpring(rawY, springOptions)
-  const snap = typeof magnetic === "object" ? (magnetic.snap ?? 1) : 1
-  const morph = typeof magnetic === "object" ? magnetic.morph !== false : Boolean(magnetic)
-  const magneticOn = Boolean(magnetic)
+/**
+ * Minimal <=24px Ring + Dot cinema cursor (zero morphing overlays, zero beige/grey patches)
+ * + zero-React-rerender RAF sync that maps viewport pointer coordinates into local --mx/--my
+ * on currently visible `.torch-ui` layers so mask-image illumination tracks accurately at any scroll.
+ */
+export function CursorStage({ children }: { children: ReactNode }) {
+  const { liteMode, torchOn } = useSiteExperience()
+  const ringRef = useRef<HTMLDivElement>(null)
+  const dotRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      pointerX.set(event.clientX)
-      pointerY.set(event.clientY)
-    }
-    window.addEventListener("pointermove", onMove)
-    return () => window.removeEventListener("pointermove", onMove)
-  }, [pointerX, pointerY])
+    if (typeof window === "undefined") return
+    const isFine = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches
+    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    if (!isFine || reduceMotion) return
 
-  useEffect(() => {
-    const sync = () => {
-      const stage = stageRef.current
-      if (!stage) return
-      const rect = stage.getBoundingClientRect()
-      const px = pointerX.get() - rect.left + offset.x
-      const py = pointerY.get() - rect.top + offset.y
-      if (magneticOn && kind === "magnetic" && targetBoundingBox) {
-        const tx = targetBoundingBox.left + targetBoundingBox.width / 2 - rect.left
-        const ty = targetBoundingBox.top + targetBoundingBox.height / 2 - rect.top
-        rawX.set(px + (tx - px) * snap)
-        rawY.set(py + (ty - py) * snap)
-        width.set(morph ? targetBoundingBox.width : baseWidth)
-        height.set(morph ? targetBoundingBox.height : baseHeight)
-      } else if (kind === "text") {
-        rawX.set(px)
-        rawY.set(py)
-        width.set(2)
-        height.set(caret)
-      } else {
-        rawX.set(pointerX.get() ? px : rect.width / 2)
-        rawY.set(pointerY.get() ? py : rect.height / 2)
-        width.set(baseWidth)
-        height.set(baseHeight)
+    let pointerX = window.innerWidth * 0.5
+    let pointerY = window.innerHeight * 0.5
+    let ringX = pointerX
+    let ringY = pointerY
+    let visible = false
+    let hoveringInteractive = false
+    let pressed = false
+    let rafId = 0
+
+    const syncTorchElements = () => {
+      if (liteMode || !torchOn) return
+      const nodes = document.querySelectorAll<HTMLElement>(".torch-ui")
+      if (nodes.length === 0) return
+
+      const vh = window.innerHeight
+      // Phase 1: batch all layout reads
+      const updates: Array<{ el: HTMLElement; lx: number; ly: number }> = []
+      for (let i = 0; i < nodes.length; i++) {
+        const el = nodes[i]
+        const rect = el.getBoundingClientRect()
+        if (rect.bottom < -120 || rect.top > vh + 120) continue
+        updates.push({
+          el,
+          lx: pointerX - rect.left,
+          ly: pointerY - rect.top,
+        })
+      }
+      // Phase 2: batch all style writes (zero layout thrash)
+      for (let i = 0; i < updates.length; i++) {
+        const u = updates[i]
+        u.el.style.setProperty("--mx", `${u.lx.toFixed(1)}px`)
+        u.el.style.setProperty("--my", `${u.ly.toFixed(1)}px`)
       }
     }
-    const stage = stageRef.current
-    if (stage) {
-      const rect = stage.getBoundingClientRect()
-      rawX.set(rect.width / 2)
-      rawY.set(rect.height / 2)
-      sync()
+
+    const tick = () => {
+      if (document.hidden) {
+        rafId = 0
+        return
+      }
+
+      ringX += (pointerX - ringX) * 0.22
+      ringY += (pointerY - ringY) * 0.22
+
+      const ring = ringRef.current
+      const dot = dotRef.current
+
+      if (dot) {
+        dot.style.opacity = visible ? "1" : "0"
+        dot.style.transform = `translate3d(${pointerX.toFixed(1)}px, ${pointerY.toFixed(1)}px, 0) translate3d(-50%, -50%, 0)`
+      }
+
+      if (ring) {
+        // Strict <=24px max: base 20px, hover 24px (1.2x), pressed 16px (0.8x)
+        const scale = pressed ? 0.8 : hoveringInteractive ? 1.2 : 1
+        ring.style.opacity = visible ? "1" : "0"
+        ring.style.borderColor = hoveringInteractive
+          ? "var(--accent, #E8B35A)"
+          : "rgba(243, 239, 230, 0.72)"
+        ring.style.transform = `translate3d(${ringX.toFixed(1)}px, ${ringY.toFixed(1)}px, 0) translate3d(-50%, -50%, 0) scale(${scale})`
+      }
+
+      syncTorchElements()
+
+      const settled =
+        Math.abs(pointerX - ringX) < 0.15 && Math.abs(pointerY - ringY) < 0.15
+      if (!settled) {
+        rafId = requestAnimationFrame(tick)
+      } else {
+        rafId = 0
+      }
     }
-    const unsubscribeX = pointerX.on("change", sync)
-    const unsubscribeY = pointerY.on("change", sync)
-    window.addEventListener("scroll", sync, { passive: true })
-    window.addEventListener("resize", sync)
+
+    const wake = () => {
+      if (!rafId && !document.hidden) {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const onMove = (e: PointerEvent) => {
+      pointerX = e.clientX
+      pointerY = e.clientY
+      visible = true
+      const target = e.target as HTMLElement | null
+      hoveringInteractive = Boolean(
+        target?.closest("a, button, summary, [role='button'], [data-magnetic]"),
+      )
+      wake()
+    }
+
+    const onDown = () => {
+      pressed = true
+      wake()
+    }
+
+    const onUp = () => {
+      pressed = false
+      wake()
+    }
+
+    const onLeave = () => {
+      visible = false
+      pressed = false
+      wake()
+    }
+
+    const onScroll = () => {
+      wake()
+    }
+
+    window.addEventListener("pointermove", onMove, { passive: true })
+    window.addEventListener("pointerdown", onDown, { passive: true })
+    window.addEventListener("pointerup", onUp, { passive: true })
+    document.addEventListener("pointerleave", onLeave)
+    window.addEventListener("scroll", onScroll, { passive: true })
+
+    wake()
+
     return () => {
-      unsubscribeX()
-      unsubscribeY()
-      window.removeEventListener("scroll", sync)
-      window.removeEventListener("resize", sync)
+      if (rafId) cancelAnimationFrame(rafId)
+      window.removeEventListener("pointermove", onMove)
+      window.removeEventListener("pointerdown", onDown)
+      window.removeEventListener("pointerup", onUp)
+      document.removeEventListener("pointerleave", onLeave)
+      window.removeEventListener("scroll", onScroll)
     }
-  }, [baseHeight, baseWidth, caret, height, kind, magneticOn, morph, offset.x, offset.y, pointerX, pointerY, rawX, rawY, snap, stageRef, targetBoundingBox, width])
-
-  const variantKey = pressed && variants.pressed
-    ? "pressed"
-    : magneticOn && kind === "magnetic" && variants.magnetic
-      ? "magnetic"
-      : kind === "text" && variants.text
-        ? "text"
-        : "default"
-  const { width: _width, height: _height, ...restStyle } = style ?? {}
+  }, [liteMode, torchOn])
 
   return (
-    <motion.div
-      className={className}
-      data-cursor=""
-      initial={false}
-      animate={variantKey}
-      variants={variants}
-      style={{
-        ...restStyle,
-        position: "absolute",
-        top: 0,
-        left: 0,
-        x,
-        y,
-        width,
-        height,
-        translateX: "-50%",
-        translateY: "-50%",
-        pointerEvents: "none",
-        zIndex: 30,
-      }}
-    >
+    <div className="cursor-stage">
       {children}
-    </motion.div>
-  )
-}
 
-export function CursorStage({ children }: { children: ReactNode }) {
-  return (
-    <Stage>
-      {children}
-      <Cursor
-        className="cursor-dot"
-        magnetic={{ morph: true, snap: 1 }}
-        style={{ backgroundColor: "#e0703d", width: 14, height: 14 }}
-        variants={{
-          text: { backgroundColor: "#e0703d", borderRadius: 0 },
-          magnetic: { backgroundColor: "rgba(224,112,61,0.12)" },
-          pressed: { scale: 0.72 },
-        }}
+      {/* Minimal 20px Ring (24px max on hover) — strictly transparent interior */}
+      <div
+        ref={ringRef}
+        data-cursor=""
+        aria-hidden="true"
+        className="cursor-ring-only pointer-events-none fixed left-0 top-0 z-[95] h-5 w-5 opacity-0 transition-[border-color] duration-150"
       />
-    </Stage>
-  )
-}
 
-export default function CursorAdaptiveCaret() {
-  return (
-    <Stage>
-      <Cursor className="cursor-dot" style={{ backgroundColor: "#0b1012", width: 16, height: 16 }} />
-      <h2 data-cursor-text>Motion+ Cursor</h2>
-      <p data-cursor-text>Hover over selectable text and the cursor adjusts to its line height.</p>
-    </Stage>
+      {/* Crisp 4px Center Dot */}
+      <div
+        ref={dotRef}
+        data-cursor=""
+        aria-hidden="true"
+        className="cursor-center-dot pointer-events-none fixed left-0 top-0 z-[96] h-1 w-1 opacity-0"
+      />
+    </div>
   )
 }

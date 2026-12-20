@@ -3,36 +3,306 @@
 @tailwind utilities;
 
 :root {
-  font-family: system-ui, sans-serif;
-  color: #f4ede1;
-  background: #0a0908;
+  --accent: #E8B35A;
+  --accent-light: #F5D79E;
+  --accent-rgb: 232, 179, 90;
+  --mx: 50vw;
+  --my: 50vh;
+  --torch-rgb: 232, 179, 90;
+  --beat: 0;
+  --hairline: rgba(243, 239, 230, 0.16);
+  font-family: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  color: #F3EFE6;
+  background: #050505;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
-* { box-sizing: border-box; }
-html, body, #root {
+:root[data-faction="rebel"] {
+  --accent: #C7D8E8;
+  --accent-light: #E8F1F8;
+  --accent-rgb: 199, 216, 232;
+}
+
+:root[data-faction="empire"] {
+  --accent: #E09A9E;
+  --accent-light: #F4CFD2;
+  --accent-rgb: 224, 154, 158;
+}
+
+:root[data-faction="neutral"] {
+  --accent: #E8B35A;
+  --accent-light: #F5D79E;
+  --accent-rgb: 232, 179, 90;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
   margin: 0;
   min-width: 320px;
   min-height: 100%;
 }
 
 html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: 5.5rem;
   -webkit-text-size-adjust: 100%;
 }
 
 body {
   overflow-x: clip;
-  background: #0a0908;
+  background: #050505;
+  color: #F3EFE6;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+@media (min-width: 640px) {
+  body {
+    font-size: 16px;
+  }
+}
+
+.font-wordmark,
+.font-display {
+  font-family: "Syne", "Plus Jakarta Sans", sans-serif;
+}
+
+.font-cinema {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+.font-mono-hud {
+  font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.cv-section {
+  content-visibility: auto;
+  contain-intrinsic-size: 100svh;
+}
+
+.cinema-scrim-soft {
+  background: transparent;
+}
+
+.local-text-scrim {
+  position: relative;
+}
+
+.local-text-scrim::before {
+  content: "";
+  position: absolute;
+  inset: -14% -12%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 72% 68% at 50% 50%,
+    rgba(5, 5, 5, 0.46) 0%,
+    rgba(5, 5, 5, 0.24) 55%,
+    rgba(5, 5, 5, 0) 100%
+  );
+}
+
+.cinema-legible {
+  text-shadow:
+    0 2px 14px rgba(5, 5, 5, 0.9),
+    0 6px 32px rgba(5, 5, 5, 0.72);
+}
+
+.cinema-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding-bottom: 0.4rem;
+  color: #F3EFE6;
+  transition: color 220ms ease;
+}
+
+.cinema-link::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: rgba(243, 239, 230, 0.34);
+}
+
+.cinema-link::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 340ms cubic-bezier(0.16, 1, 0.3, 1);
+  z-index: 1;
+}
+
+.cinema-link:hover {
+  color: var(--accent-light);
+}
+
+.cinema-link:hover::before {
+  transform: scaleX(1);
+}
+
+.cinema-link svg {
+  transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.cinema-link:hover svg {
+  transform: translate(3px, -2px);
+}
+
+/* TORCH — UI Layer Illumination (desktop fine pointers only; rises 35% -> 100% opacity near pointer) */
+@media (hover: hover) and (pointer: fine) {
+  html[data-torch="on"] .torch-ui {
+    -webkit-mask-image: radial-gradient(
+      circle 320px at var(--mx, 50%) var(--my, 50%),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.78) 46%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+    mask-image: radial-gradient(
+      circle 320px at var(--mx, 50%) var(--my, 50%),
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.78) 46%,
+      rgba(0, 0, 0, 0.35) 100%
+    );
+  }
+}
+
+/* TORCH — Additive Footage Glow (screen blend, 220px radius, 0.18 peak) */
+.torch-additive-glow {
+  background: radial-gradient(
+    circle 220px at var(--mx) var(--my),
+    rgba(var(--torch-rgb), 0.18) 0%,
+    rgba(var(--torch-rgb), 0.07) 44%,
+    rgba(var(--torch-rgb), 0) 100%
+  );
+  mix-blend-mode: screen;
+}
+
+/* BEAT-REACTIVE — Warm Screen Glow (strictly opacity 0..0.10, zero layout cost) */
+.beat-warm-glow {
+  background: radial-gradient(
+    ellipse 85% 75% at 50% 48%,
+    rgba(var(--torch-rgb), 0.9) 0%,
+    rgba(var(--accent-rgb), 0.38) 52%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  mix-blend-mode: screen;
+  opacity: calc(var(--beat, 0) * 0.1);
+}
+
+/* BEAT-REACTIVE — Compositor-only Hero Title Glow (strictly opacity + screen blend) */
+.beat-title-glow {
+  mix-blend-mode: screen;
+  opacity: calc(var(--beat, 0) * 0.32);
+  text-shadow:
+    0 0 26px rgba(var(--accent-rgb), 0.9),
+    0 0 56px rgba(var(--accent-rgb), 0.45);
+}
+
+/* Tiny static tiled 35mm film grain */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 128 128' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.48'/%3E%3C/svg%3E");
+  background-size: 128px 128px;
+}
+
+/* Minimal 24px max Ring + Dot Cursor */
+.cursor-stage {
+  position: relative;
+  min-height: 100svh;
+}
+
+.cursor-ring-only {
+  border: 1px solid rgba(243, 239, 230, 0.72);
+  border-radius: 9999px;
+  background: transparent;
+}
+
+.cursor-center-dot {
+  border-radius: 9999px;
+  background: #F3EFE6;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .cursor-stage,
+  .cursor-stage * {
+    cursor: none !important;
+  }
+  .cursor-stage input,
+  .cursor-stage textarea,
+  .cursor-stage [contenteditable="true"] {
+    cursor: text !important;
+  }
+}
+
+@media (hover: none), (pointer: coarse), (prefers-reduced-motion: reduce) {
+  .cursor-stage [data-cursor] {
+    display: none !important;
+  }
+}
+
+/* Legacy Title Card: One-Time Gold Light Sweep */
+.legacy-gold-sheen {
+  background: linear-gradient(
+    108deg,
+    rgba(243, 239, 230, 0) 28%,
+    rgba(232, 179, 90, 0.92) 47%,
+    rgba(255, 250, 236, 1) 50%,
+    rgba(232, 179, 90, 0.92) 53%,
+    rgba(243, 239, 230, 0) 72%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@keyframes legacy-sweep-once {
+  0% {
+    transform: translate3d(-65%, 0, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(65%, 0, 0);
+    opacity: 0;
+  }
+}
+
+.animate-legacy-sweep {
+  animation: legacy-sweep-once 1.75s cubic-bezier(0.22, 1, 0.36, 1) 0.35s 1 both;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 img {
   -webkit-user-drag: none;
 }
 
-/* Interactive affordance: every control shows it can be used. */
 a[href],
 button,
 summary,
@@ -47,13 +317,49 @@ button:disabled,
 }
 
 :where(a, button, summary, input, select, textarea):focus-visible {
-  outline: 2px solid #e0703d;
-  outline-offset: 2px;
+  outline: 1.5px solid var(--accent);
+  outline-offset: 3px;
 }
 
+@keyframes astrolabe-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes astrolabe-spin-rev {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@keyframes star-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  50% {
+    transform: scale(1.28);
+    opacity: 1;
+  }
+}
+
+@keyframes impact-shake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(-2px, 1.5px, 0); }
+  50% { transform: translate3d(2px, -1.5px, 0); }
+  75% { transform: translate3d(-1.5px, -1px, 0); }
+}
+
+.astrolabe-cw { animation: astrolabe-spin 42s linear infinite; }
+.astrolabe-ccw { animation: astrolabe-spin-rev 28s linear infinite; }
+.star-pinpoint { animation: star-breathe 2.4s ease-in-out infinite; }
+.impact-tremor { animation: impact-shake 0.42s linear infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+  .beat-warm-glow,
+  .beat-title-glow {
+    opacity: 0 !important;
   }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

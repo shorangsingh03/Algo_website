@@ -1,7 +1,27 @@
-node_modules/
-dist/
-.vite/
+# Dependencies & builds
+node_modules
+dist
+dist-ssr
+*.local
+
+# Raw 4K footage & heavy media exports (never commit to GitHub — >100MB limit)
+algorhythm-raw-assets/
+raw-assets/
+final-master/
+final-v2/
+movie-cuts/
+new-clips/
+storyboards/
+bgm/
+*.mp4
+*.mov
+*.mkv
+*.webm
+*.wav
+*.m4a
+
+# Editor & OS files
+.vscode/*
+!.vscode/extensions.json
 .DS_Store
-.vercel
-.env*
-SEO-NOTES.md
+Thumbs.db

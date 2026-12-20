@@ -1,106 +1,350 @@
 import { useEffect, useState } from "react"
+import { AnimatePresence, motion } from "framer-motion"
+import { MEDIA_CONFIG } from "@/config/media"
 import { activeSet, frameUrl } from "@/lib/frames"
+import { spaceAudio } from "@/lib/audio"
+import { useSiteExperience } from "@/lib/factionContext"
 
-// The page is one long film, so the frames are fetched before the visitor can
-// scroll. Every frame lands in the browser cache, which makes the scroll start
-// on a loaded page instead of a loading one.
+const CONCURRENCY = 8
+const SAFETY_MS = 8500
+const READY_AFTER = MEDIA_CONFIG.preloadCount // 60 high-priority frames
 
-// Netlify and most hosts serve over HTTP/2, which carries many files over one
-// connection, so a wider window finishes the preload sooner on a cold cache.
-const CONCURRENCY = 10
-const SAFETY_MS = 15000
-
-// The visitor waits only for the start of the film. The rest of the frames keep
-// loading in the background while the first screen is on display.
-const OPEN_AFTER = 150
-
-export default function SiteLoader() {
+export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean) => void }) {
+  const { liteMode } = useSiteExperience()
   const [progress, setProgress] = useState(0)
-  const [leaving, setLeaving] = useState(false)
-  const [gone, setGone] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [phase, setPhase] = useState<"loading" | "igniting" | "gone">("loading")
 
   useEffect(() => {
+    // Prefetch cues.json + raw bytes of Cue 1 behind preloader so ENTER plays with zero gap
+    void spaceAudio.preloadFirstCue()
+
     const set = activeSet()
-    const openTarget = Math.min(OPEN_AFTER, set.count)
+    const step = liteMode ? 2 : 1
+    const priorityIndices: number[] = []
+    const idleIndices: number[] = []
+
+    for (let i = 0; i < set.count; i += step) {
+      if (i < READY_AFTER) priorityIndices.push(i)
+      else idleIndices.push(i)
+    }
+
+    const openTarget = Math.max(1, priorityIndices.length)
     const root = document.documentElement
     const previousOverflow = root.style.overflow
     root.style.overflow = "hidden"
     window.scrollTo(0, 0)
 
     let cancelled = false
-    let loaded = 0
-    let next = 0
+    let loadedPriority = 0
+    let pCursor = 0
     let active = 0
-    let opened = false
-    let sincePaint = 0
+    let markedReady = false
 
-    const open = () => {
-      if (opened || cancelled) return
-      opened = true
-      root.style.overflow = previousOverflow
-      setLeaving(true)
-      window.setTimeout(() => setGone(true), 700)
+    const startIdleStream = () => {
+      let iCursor = 0
+      const schedule =
+        typeof window.requestIdleCallback === "function"
+          ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 1500 })
+          : (cb: () => void) => window.setTimeout(cb, 120)
+
+      const pumpIdle = () => {
+        if (cancelled || iCursor >= idleIndices.length) return
+        const chunk = idleIndices.slice(iCursor, iCursor + 4)
+        iCursor += 4
+        void Promise.all(
+          chunk.map((idx) =>
+            fetch(frameUrl(set, idx), { priority: "low" } as RequestInit)
+              .then((r) => (r.ok ? r.blob() : null))
+              .catch(() => null),
+          ),
+        ).then(() => {
+          if (!cancelled && iCursor < idleIndices.length) schedule(pumpIdle)
+        })
+      }
+
+      schedule(pumpIdle)
     }
 
-    const pump = () => {
-      while (!cancelled && active < CONCURRENCY && next < set.count) {
-        const index = next++
+    const markReady = () => {
+      if (markedReady || cancelled) return
+      markedReady = true
+      setProgress(1)
+      setReady(true)
+      startIdleStream()
+    }
+
+    const pumpPriority = () => {
+      while (!cancelled && active < CONCURRENCY && pCursor < priorityIndices.length) {
+        const index = priorityIndices[pCursor++]
         active++
         fetch(frameUrl(set, index))
           .then((response) => (response.ok ? response.blob() : null))
           .catch(() => null)
           .then(() => {
             active--
-            loaded++
-            sincePaint++
-            if (sincePaint >= 10 || loaded === set.count) {
-              sincePaint = 0
-              if (!cancelled) setProgress(Math.min(loaded, openTarget) / openTarget)
+            loadedPriority++
+            if (!cancelled && !markedReady) {
+              setProgress(Math.min(loadedPriority, openTarget) / openTarget)
             }
-            if (loaded >= openTarget) open()
-            pump()
+            if (loadedPriority >= openTarget) markReady()
+            else pumpPriority()
           })
       }
     }
 
-    // A slow line must not keep the site closed: after the safety time the
-    // page opens, and the rest of the frames keep loading in the background.
-    const safety = window.setTimeout(open, SAFETY_MS)
-    pump()
+    const safety = window.setTimeout(markReady, SAFETY_MS)
+    pumpPriority()
 
     return () => {
       cancelled = true
       window.clearTimeout(safety)
       root.style.overflow = previousOverflow
     }
-  }, [])
+  }, [liteMode])
 
-  if (gone) return null
+  // Synchronous gesture handler: resumes AudioContext & fires ignition boom + 0.6s music fade with ZERO gap (iOS Safari safe)
+  const triggerReveal = (withAudio: boolean) => {
+    if (phase !== "loading") return
+    spaceAudio.onIgnite(withAudio)
+    onIgnite(withAudio)
+    document.documentElement.style.overflow = ""
+    setPhase("igniting")
+    window.setTimeout(() => setPhase("gone"), 2800)
+  }
+
+  useEffect(() => {
+    if (!ready || phase !== "loading") return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault()
+        triggerReveal(true)
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [ready, phase])
+
+  if (phase === "gone") return null
 
   const percent = Math.round(progress * 100)
+  const igniting = phase === "igniting"
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className={`fixed inset-0 z-50 flex flex-col items-center justify-center bg-ink transition-opacity duration-700 ${
-        leaving ? "pointer-events-none opacity-0" : "opacity-100"
-      }`}
+      className={`fixed inset-0 z-50 overflow-hidden ${igniting ? "pointer-events-none" : ""}`}
     >
-      <p className="text-[11px] uppercase tracking-[0.32em] text-paper/40">
-        Tech Fest 2026 · VIT Mumbai
-      </p>
-      <p className="mt-3 text-[26px] font-semibold tracking-[-0.02em] text-paper">ALGORHYTHM</p>
-      <div className="mt-8 h-px w-[220px] bg-paper/15">
-        <div
-          className="h-px bg-ember transition-[width] duration-300 ease-out"
-          style={{ width: `${percent}%` }}
-        />
+      <motion.div
+        aria-hidden="true"
+        initial={{ opacity: 1 }}
+        animate={{ opacity: igniting ? 0 : 1 }}
+        transition={{ duration: 1.35, delay: igniting ? 1.15 : 0, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute inset-0 bg-[#050505]"
+      />
+
+      <div
+        className={`font-mono-hud pointer-events-none fixed inset-6 z-10 flex flex-col justify-between text-[11px] uppercase tracking-[0.22em] text-starlight/65 transition-opacity duration-500 sm:inset-10 ${
+          igniting ? "opacity-0" : "opacity-100"
+        }`}
+      >
+        <div className="flex items-center justify-between gap-4">
+          <span>VIT MUMBAI · 19.02°N</span>
+          <span>ALGORHYTHM · 2027</span>
+        </div>
+        <div className="flex items-center justify-between gap-4">
+          <span className="text-starlight/85">
+            {ready ? "HORIZON ALIGNED" : `CALIBRATING ${String(percent).padStart(3, "0")}%`}
+          </span>
+          <span>72.87°E · DEEP SPACE</span>
+        </div>
       </div>
-      <p className="mt-3 flex w-[220px] items-center justify-between text-[11px] text-paper/40">
-        <span>Loading the flight footage</span>
-        <span className="tabular-nums text-paper/55">{percent}%</span>
-      </p>
+
+      <div className="relative flex h-full w-full flex-col items-center justify-center px-6">
+        <div className="relative flex h-72 w-72 items-center justify-center sm:h-96 sm:w-96">
+          <svg
+            viewBox="0 0 360 360"
+            aria-hidden="true"
+            className={`astrolabe-cw pointer-events-none absolute inset-0 h-full w-full transition-all duration-700 ${
+              igniting ? "scale-[2.2] opacity-0" : "opacity-100"
+            }`}
+          >
+            <circle cx="180" cy="180" r="168" fill="none" stroke="rgba(243,239,230,0.16)" strokeWidth="0.75" strokeDasharray="2 8" />
+            <circle
+              cx="180"
+              cy="180"
+              r="142"
+              fill="none"
+              stroke="rgba(243,239,230,0.3)"
+              strokeWidth="0.85"
+              strokeDasharray={`${Math.round(progress * 892)} 892`}
+              strokeLinecap="round"
+              transform="rotate(-90 180 180)"
+            />
+            <line x1="180" y1="6" x2="180" y2="20" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
+            <line x1="180" y1="340" x2="180" y2="354" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
+            <line x1="6" y1="180" x2="20" y2="180" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
+            <line x1="340" y1="180" x2="354" y2="180" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
+          </svg>
+
+          <svg
+            viewBox="0 0 260 260"
+            aria-hidden="true"
+            className={`astrolabe-ccw pointer-events-none absolute h-[66%] w-[66%] transition-all duration-700 ${
+              igniting ? "scale-[2.8] opacity-0" : "opacity-100"
+            }`}
+          >
+            <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(var(--accent-rgb), 0.34)" strokeWidth="0.85" strokeDasharray="48 18 6 18" />
+            <circle cx="130" cy="18" r="2.5" fill="var(--accent)" />
+          </svg>
+
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 flex items-center justify-center"
+            style={{ mixBlendMode: "screen" }}
+          >
+            <motion.span
+              initial={{ scaleX: 0.04, opacity: 0.2 }}
+              animate={
+                igniting
+                  ? { scaleX: [0.08, 1.35, 3.8], opacity: [0.4, 1, 0] }
+                  : { scaleX: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
+              }
+              transition={{ duration: igniting ? 1.15 : 0.35, delay: igniting ? 0.15 : 0, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute h-[1.5px] w-64"
+              style={{
+                background:
+                  "linear-gradient(90deg, transparent 0%, rgba(232,179,90,0.5) 28%, rgba(255,252,245,1) 50%, rgba(232,179,90,0.5) 72%, transparent 100%)",
+              }}
+            />
+            <motion.span
+              initial={{ scaleY: 0.04, opacity: 0.2 }}
+              animate={
+                igniting
+                  ? { scaleY: [0.08, 1.25, 2.8], opacity: [0.4, 1, 0] }
+                  : { scaleY: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
+              }
+              transition={{ duration: igniting ? 1.1 : 0.35, delay: igniting ? 0.18 : 0, ease: [0.16, 1, 0.3, 1] }}
+              className="absolute h-64 w-[1.5px]"
+              style={{
+                background:
+                  "linear-gradient(180deg, transparent 0%, rgba(232,179,90,0.5) 28%, rgba(255,252,245,1) 50%, rgba(232,179,90,0.5) 72%, transparent 100%)",
+              }}
+            />
+            {igniting && (
+              <>
+                <motion.span
+                  initial={{ scaleX: 0.05, opacity: 0, rotate: 45 }}
+                  animate={{ scaleX: [0.05, 0.85, 1.8], opacity: [0, 0.7, 0], rotate: 45 }}
+                  transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute h-px w-48"
+                  style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
+                />
+                <motion.span
+                  initial={{ scaleX: 0.05, opacity: 0, rotate: -45 }}
+                  animate={{ scaleX: [0.05, 0.85, 1.8], opacity: [0, 0.7, 0], rotate: -45 }}
+                  transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute h-px w-48"
+                  style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
+                />
+                <motion.span
+                  initial={{ scaleX: 0.04, scaleY: 1, opacity: 0 }}
+                  animate={{ scaleX: [0.04, 1.2, 2.2], scaleY: [1, 2.2, 0.6], opacity: [0, 0.98, 0] }}
+                  transition={{ duration: 1.3, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                  className="fixed left-0 right-0 h-[3px] w-screen"
+                  style={{
+                    background:
+                      "linear-gradient(90deg, transparent 2%, rgba(232,179,90,0.55) 26%, rgba(255,253,246,1) 50%, rgba(232,179,90,0.55) 74%, transparent 98%)",
+                    boxShadow: "0 0 42px 8px rgba(232,179,90,0.45)",
+                  }}
+                />
+                <motion.span
+                  initial={{ scale: 0.1, opacity: 0, x: -3 }}
+                  animate={{ scale: [0.1, 4.6, 8.8], opacity: [0, 0.65, 0], x: -5 }}
+                  transition={{ duration: 1.15, delay: 0.64, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute h-28 w-28 rounded-full border border-[#ff6b6b]"
+                />
+                <motion.span
+                  initial={{ scale: 0.1, opacity: 0 }}
+                  animate={{ scale: [0.1, 4.8, 9.2], opacity: [0, 0.85, 0] }}
+                  transition={{ duration: 1.18, delay: 0.67, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute h-28 w-28 rounded-full border-[1.5px] border-[#fff7e6]"
+                />
+                <motion.span
+                  initial={{ scale: 0.1, opacity: 0, x: 3 }}
+                  animate={{ scale: [0.1, 5.0, 9.6], opacity: [0, 0.65, 0], x: 5 }}
+                  transition={{ duration: 1.2, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                  className="absolute h-28 w-28 rounded-full border border-[#7cc8ff]"
+                />
+                <motion.span
+                  initial={{ scale: 0.15, opacity: 0 }}
+                  animate={{ scale: [0.15, 3.2, 16, 34], opacity: [0, 0.85, 0.96, 0] }}
+                  transition={{ duration: 1.75, delay: 0.82, times: [0, 0.28, 0.56, 1], ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute h-24 w-24 rounded-full"
+                  style={{
+                    background:
+                      "radial-gradient(circle, rgba(255,254,250,1) 0%, rgba(255,244,218,0.82) 18%, rgba(232,179,90,0.34) 44%, rgba(232,179,90,0.08) 70%, rgba(0,0,0,0) 100%)",
+                  }}
+                />
+              </>
+            )}
+          </div>
+
+          <button
+            type="button"
+            disabled={!ready}
+            onClick={() => triggerReveal(true)}
+            aria-label="Enter ALGORHYTHM with sound"
+            className={`group relative z-20 flex h-36 w-36 flex-col items-center justify-center rounded-full transition-all duration-500 ${
+              ready && !igniting
+                ? "border border-starlight/30 bg-[#050505]/25 hover:scale-105 hover:border-stellar"
+                : "border border-transparent"
+            } ${igniting ? "scale-125 opacity-0" : ""}`}
+          >
+            <span
+              className="star-pinpoint h-2.5 w-2.5 rounded-full bg-[#fffdf8]"
+              style={{
+                boxShadow:
+                  "0 0 12px 3px rgba(255,252,244,0.95), 0 0 34px 10px rgba(232,179,90,0.5)",
+              }}
+            />
+            <AnimatePresence>
+              {ready && !igniting && (
+                <motion.span
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.4 }}
+                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.3em] text-starlight transition group-hover:text-stellarlight"
+                >
+                  Enter
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </button>
+        </div>
+
+        <div
+          className={`mt-5 flex flex-col items-center text-center transition-opacity duration-400 ${
+            igniting ? "opacity-0" : "opacity-100"
+          }`}
+        >
+          <p className="font-cinema text-xs font-normal uppercase tracking-[0.22em] text-starlight/70">
+            {ready ? "Select the singularity or press Enter · Sound on" : "Aligning optical frames"}
+          </p>
+
+          {ready && (
+            <button
+              type="button"
+              onClick={() => triggerReveal(false)}
+              className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.22em] text-starlight/65 underline decoration-starlight/30 underline-offset-4 transition hover:text-starlight"
+            >
+              Continue silently
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
