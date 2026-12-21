@@ -55,7 +55,6 @@ function SiteShell({
   )
 
   const handleLegacy = useCallback(() => {
-    // spaceAudio.onLegacy() is fired directly from FrameBackdrop via src/config/beats.ts
     onLegacyProp?.()
   }, [onLegacyProp])
 
@@ -63,17 +62,13 @@ function SiteShell({
     <CursorStage>
       <main id="top" className="relative min-h-screen w-full bg-[#050505] text-starlight">
         <FrameBackdrop ignited={ignited} />
-        <CinemaEffects />
+        <CinemaEffects ignited={ignited} />
         <SiteNav />
 
         <div id="site-content-layer" className="relative z-10">
-          {/* I. Prologue (2.8s) + Hero (3s -> scroll hint) (Frames 0 -> 72) */}
           <SiteHero ignited={ignited} />
-
-          {/* II. Mission Briefing (4s) (Frames 72 -> 112) */}
           <AboutSection />
 
-          {/* II. NASA 4K Plunge (4.5s, no text + bass swell, 112..130) + "Where gravity bends light" (2s, 130..142) */}
           <SceneInterlude
             id="horizon-dive"
             beatId="horizon_line"
@@ -90,7 +85,6 @@ function SiteShell({
             }
           />
 
-          {/* III. Legacy (5s: 1.2s ship / 3.2s card / 0.6s out) -> Hyperjump (3s + ice-blue flash) (Frames 142 -> 198) */}
           <LegacyInterlude
             id="legacy-bridge"
             frameStart={142}
@@ -99,10 +93,8 @@ function SiteShell({
             onLegacy={handleLegacy}
           />
 
-          {/* III. Factions (4.5s; UI fades before 0.25s peak transition flash) (Frames 198 -> 218) */}
           <FactionsSection />
 
-          {/* IV. Observation Window (3.5s hold; top-left text readable 2.2s+) (Frames 218 -> 252) */}
           <SceneInterlude
             id="window-view"
             beatId="window"
@@ -119,10 +111,8 @@ function SiteShell({
             }
           />
 
-          {/* IV. Poster Arc (interactive, uncapped) (Frames 252 -> 294) */}
           <EventsSection />
 
-          {/* V. Core Impact (4s: 0.2s orange-white flash / 1.6s shockwave + 6f shake + 2s embers / aftermath) (Frames 294 -> 324) */}
           <SceneInterlude
             id="core-impact"
             beatId="impact"
@@ -137,16 +127,9 @@ function SiteShell({
             }
           />
 
-          {/* V. Launch Manifest (3.5s) (Frames 324 -> 352) */}
           <ScheduleSection />
-
-          {/* V. Arena Archive Gallery (4s dedicated sticky runway, brighter tiles) (Frames 352 -> 374) */}
           <GallerySection />
-
-          {/* VI. Closing Credits (5s) (Frames 374 -> 398) */}
           <CommitteeSection />
-
-          {/* VI. FAQ & Final CTA (uncapped) (Frames 398 -> 423) */}
           <FaqSection />
           <ContactSection />
           <SiteFooter />

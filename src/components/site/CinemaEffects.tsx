@@ -20,18 +20,15 @@ interface ActiveFlash {
 }
 
 const FLASH_GRADIENTS: Record<BeatFlashKind, string> = {
-  // Impact: warm orange-white core, never a flat white frame
   impact:
     "radial-gradient(circle at 52% 48%, rgba(255,248,236,0.92) 0%, rgba(255,172,82,0.72) 28%, rgba(226,94,54,0.34) 60%, rgba(5,5,5,0) 100%)",
-  // Hyperjump: crisp ice-blue core
   hyperjump:
     "radial-gradient(circle at 50% 50%, rgba(235,248,255,0.88) 0%, rgba(132,208,255,0.62) 32%, rgba(68,148,245,0.24) 66%, rgba(5,5,5,0) 100%)",
-  // Factions transition: brief warm gold-ivory pulse
   factions:
     "radial-gradient(circle at 50% 50%, rgba(255,247,232,0.78) 0%, rgba(232,179,90,0.42) 38%, rgba(5,5,5,0) 82%)",
 }
 
-export default function CinemaEffects() {
+export default function CinemaEffects({ ignited = true }: { ignited?: boolean }) {
   const { liteMode, torchOn } = useSiteExperience()
   const [letterbox, setLetterbox] = useState(false)
   const [seamFlare, setSeamFlare] = useState(false)
@@ -71,7 +68,6 @@ export default function CinemaEffects() {
     })
   }, [])
 
-  // Subscribe to single-source beat flash & impact events from FrameBackdrop/beats.ts
   useEffect(() => {
     let flashTimer = 0
     let impactTimer = 0
@@ -136,14 +132,15 @@ export default function CinemaEffects() {
     <>
       <div aria-hidden="true" className="mobile-top-fade" />
 
-      {!liteMode && (
+      {!liteMode && ignited && (
         <div
           aria-hidden="true"
           className="beat-warm-glow pointer-events-none fixed inset-0 z-[2]"
         />
       )}
 
-      {!liteMode && (
+      {/* Lazy-load DustCanvas ONLY after ENTER so it never burns CPU behind the opaque loader */}
+      {!liteMode && ignited && (
         <Suspense fallback={null}>
           <DustCanvas />
         </Suspense>
@@ -163,7 +160,6 @@ export default function CinemaEffects() {
         />
       )}
 
-      {/* Scene Seam Anamorphic Flare */}
       {!liteMode && (
         <div
           aria-hidden="true"
@@ -180,7 +176,6 @@ export default function CinemaEffects() {
         />
       )}
 
-      {/* Reworked Beat Flash: 80ms fast rise -> <=120ms peak -> 400ms soft warm/ice-blue decay (NEVER >0.25s white) */}
       {activeFlash && (
         <motion.div
           key={activeFlash.id}
@@ -197,14 +192,12 @@ export default function CinemaEffects() {
         />
       )}
 
-      {/* Impact Moment: Expanding Shockwave Ring (1.6s) + Anamorphic Hit Lens-Flare Streak (transform/opacity only) */}
       {!reduceMotion && impactPulseId > 0 && (
         <div
           key={impactPulseId}
           aria-hidden="true"
           className="pointer-events-none fixed inset-0 z-[8] flex items-center justify-center overflow-hidden"
         >
-          {/* Primary expanding shockwave ring */}
           <motion.span
             initial={{ scale: 0.12, opacity: 0 }}
             animate={{ scale: [0.12, 5.2, 11.5], opacity: [0, 0.85, 0] }}
@@ -216,7 +209,6 @@ export default function CinemaEffects() {
             }}
           />
 
-          {/* Secondary subtle outer pressure wave */}
           <motion.span
             initial={{ scale: 0.18, opacity: 0 }}
             animate={{ scale: [0.18, 6.4, 13.5], opacity: [0, 0.45, 0] }}
@@ -224,7 +216,6 @@ export default function CinemaEffects() {
             className="absolute h-28 w-28 rounded-full border border-[#fff2e0]/80"
           />
 
-          {/* Impact horizontal lens-flare streak */}
           <motion.span
             initial={{ scaleX: 0.06, scaleY: 1, opacity: 0 }}
             animate={{ scaleX: [0.06, 1.15, 1.5], scaleY: [1, 2.4, 0.4], opacity: [0, 0.96, 0] }}
@@ -239,7 +230,6 @@ export default function CinemaEffects() {
         </div>
       )}
 
-      {/* 2.39:1 Cinema Letterbox Bars — desktop only */}
       {!liteMode && !isMobileWidth && (
         <>
           <div

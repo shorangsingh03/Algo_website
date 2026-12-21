@@ -103,6 +103,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const introStartMsRef = useRef<number | null>(null)
   const fastIntroRef = useRef<boolean>(false)
   const wakeRef = useRef<(() => void) | null>(null)
+  const startPrefetchRef = useRef<(() => void) | null>(null)
 
   const [ready, setReady] = useState(false)
   const [impactShakeKey, setImpactShakeKey] = useState(0)
@@ -114,10 +115,12 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       fastIntroRef.current = isReturningVisitor()
       introStartMsRef.current = performance.now()
     }
+    if (ignited) {
+      startPrefetchRef.current?.()
+    }
     wakeRef.current?.()
   }, [ignited])
 
-  // Switch portrait / portrait-lite / landscape on orientationchange WITHOUT losing scroll position
   useEffect(() => {
     const updateSetId = () => {
       const next = activeSet(liteMode).id
@@ -193,11 +196,17 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     let worker: Worker | null = null
     let workerUrl = ""
-    try {
-      workerUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }))
-      worker = new Worker(workerUrl)
-    } catch {
-      worker = null
+    const ensureWorker = () => {
+      if (worker || cancelled) return worker
+      try {
+        workerUrl = URL.createObjectURL(new Blob([WORKER_SOURCE], { type: "text/javascript" }))
+        worker = new Worker(workerUrl)
+        worker.onmessage = (event: MessageEvent<{ index: number; bitmap: ImageBitmap }>) =>
+          store(event.data.index, event.data.bitmap)
+      } catch {
+        worker = null
+      }
+      return worker
     }
 
     const wake = () => {
@@ -234,11 +243,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       wake()
     }
 
-    if (worker) {
-      worker.onmessage = (event: MessageEvent<{ index: number; bitmap: ImageBitmap }>) =>
-        store(event.data.index, event.data.bitmap)
-    }
-
     const decodeHere = (index: number) => {
       void fetch(frameUrl(set, index))
         .then((response) => {
@@ -255,7 +259,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         .catch(() => {})
     }
 
-    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide -> zero redraw smear)
     const sizeCanvas = (force = false) => {
       const rect = wrapper.getBoundingClientRect()
       const cssW = Math.max(1, Math.round(rect.width || window.innerWidth))
@@ -366,8 +369,9 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return liteMode ? clamped & ~1 : clamped
     }
 
-    // Directional prefetch (+40 ahead, -15 behind) + permanent 8 keyframes
+    // Directional prefetch (+40 ahead, -15 behind) + permanent 8 keyframes — runs once ignited
     const requestWindow = (center: number) => {
+      if (!ignitedRef.current) return
       const step = liteMode ? 2 : 1
       const ahead = 40
       const behind = 15
@@ -393,8 +397,9 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const list = wanted.slice(0, 48).map((item) => item.index)
       if (list.length === 0) return
 
-      if (worker) {
-        worker.postMessage({
+      const w = ensureWorker()
+      if (w) {
+        w.postMessage({
           base: new URL(set.base, window.location.href).href,
           ext: set.ext,
           count,
@@ -405,7 +410,11 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    // Strict <= 60 decoded bitmap cap (never evict 8 permanent keyframes or active lastDrawnBitmap)
+    startPrefetchRef.current = () => {
+      requested = -1
+      requestWindow(quantizeIndex(shownFrame))
+    }
+
     const evict = (center: number) => {
       const maxTotal = liteMode ? 44 : 60
       if (frames.size <= maxTotal) return
@@ -428,10 +437,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    // ZERO GREY SMEARS / ZERO BLANK FRAMES:
-    // 1. Exact decoded frame if present
-    // 2. Otherwise keep drawing lastDrawnBitmap if within 24 frames (smooth hold while decoding!)
-    // 3. On big jumps (anchor click), fall back to nearest decoded frame (incl. 8 permanent keyframes)
     const resolveBestFrame = (index: number): { bitmap: ImageBitmap; frameIdx: number } | null => {
       const exact = frames.get(index)
       if (exact && exact.width >= 16 && exact.height >= 16) {
@@ -496,7 +501,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         lastDrawnIndex = frameIdx
         drawn = index
       } catch {
-        // Keep existing canvas content untouched if a bitmap is momentarily unavailable
+        // Keep existing canvas content untouched
       }
     }
 
@@ -614,8 +619,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const beatElapsedMs = now - beatEnteredMs
       const skipActive = now < skipUntilMs
 
-      // Phone minDwellMs reduced by 15% (0.85x) while keeping the beat speed limiter active;
-      // liteMode / reduced-motion stay at 0.35x dwell & >= 36 fps; desktop is 100% unchanged!
       const effectiveMinDwell = skipActive
         ? 0
         : relaxedPacing
@@ -651,7 +654,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       let limiterState: LimiterState = skipActive ? "SKIPPED" : "FREE"
 
       if (!introActive && !skipActive) {
-        // On phones, cap maximum frame jump per rAF so very fast flicks glide cleanly inside prefetched cache
         if (isTouchOrMobile) {
           const maxPhoneJump = 2.2
           if (Math.abs(stepDelta) > maxPhoneJump) {
@@ -708,7 +710,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         if (index !== drawn || needsDraw) draw()
         updateTelemetry(shownFrame, velocity, currentBeat, now - beatEnteredMs, limiterState)
       }
-      if (index !== requested) {
+      if (ignitedRef.current && index !== requested) {
         requested = index
         requestWindow(index)
         evict(index)
@@ -758,8 +760,19 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    sizeCanvas(true)
-    measureSegments()
+    // Defer layout reads into rAF so initial React mount incurs zero forced synchronous reflow
+    const initRaf = requestAnimationFrame(() => {
+      if (cancelled) return
+      sizeCanvas(true)
+      measureSegments()
+      // Decode only frame 0 before ENTER so we never compete with SiteLoader; full worker starts on ignite
+      decodeHere(0)
+      if (ignitedRef.current) {
+        requested = 0
+        requestWindow(0)
+      }
+      wake()
+    })
 
     const wrapperObserver =
       typeof ResizeObserver === "function"
@@ -771,7 +784,11 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     wrapperObserver?.observe(wrapper)
 
     const bodyObserver =
-      typeof ResizeObserver === "function" ? new ResizeObserver(measureSegments) : null
+      typeof ResizeObserver === "function"
+        ? new ResizeObserver(() => {
+            if (ignitedRef.current) measureSegments()
+          })
+        : null
     bodyObserver?.observe(document.body)
 
     const onWindowResize = () => {
@@ -785,13 +802,11 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     window.addEventListener("resize", onWindowResize, { passive: true })
     document.addEventListener("visibilitychange", onVisibility)
 
-    requested = 0
-    requestWindow(0)
-    wake()
-
     return () => {
       cancelled = true
+      cancelAnimationFrame(initRaf)
       wakeRef.current = null
+      startPrefetchRef.current = null
       if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener("scroll", onScroll)
       window.removeEventListener("keydown", onKeyDown)
@@ -833,7 +848,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         />
       </div>
 
-      {/* Subtle edge-only vignette capped at 20% opacity (zero milky lift layer) */}
       <div
         className="absolute inset-0"
         style={{

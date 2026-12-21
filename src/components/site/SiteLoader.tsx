@@ -7,7 +7,8 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 const CONCURRENCY = 6
 const SAFETY_MS = 8000
-const READY_AFTER = MEDIA_CONFIG.preloadCount
+const READY_AFTER_DESKTOP = MEDIA_CONFIG.preloadCount
+const READY_AFTER_MOBILE = 24
 const INTRO_SEEN_KEY = "algorhythm_intro_seen_v1"
 
 function detectTouch(): boolean {
@@ -50,14 +51,12 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   }, [])
 
   useEffect(() => {
-    void spaceAudio.preloadFirstCue()
-
-    // Preload ONLY the opening priority frames before ENTER so network reaches idle cleanly
-    // (FrameBackdrop's Web Worker prefetches remaining frames on demand during scroll).
+    const mobile = detectTouch()
     const set = activeSet(liteMode)
     const step = liteMode ? 2 : 1
+    const readyAfter = mobile ? READY_AFTER_MOBILE : READY_AFTER_DESKTOP
     const priorityIndices: number[] = []
-    const limit = Math.min(READY_AFTER, set.count)
+    const limit = Math.min(readyAfter, set.count)
 
     for (let i = 0; i < limit; i += step) {
       priorityIndices.push(i)
@@ -74,12 +73,15 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
     let pCursor = 0
     let active = 0
     let markedReady = false
+    let lastProgressPaintMs = 0
 
     const markReady = () => {
       if (markedReady || cancelled) return
       markedReady = true
       setProgress(1)
       setReady(true)
+      // Preload first audio cue after opening frames finish so it never competes with LCP
+      void spaceAudio.preloadFirstCue()
     }
 
     const pumpPriority = () => {
@@ -93,7 +95,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
             active--
             loadedPriority++
             if (!cancelled && !markedReady) {
-              setProgress(Math.min(loadedPriority, openTarget) / openTarget)
+              const now = performance.now()
+              if (loadedPriority >= openTarget || now - lastProgressPaintMs >= 100) {
+                lastProgressPaintMs = now
+                setProgress(Math.min(loadedPriority, openTarget) / openTarget)
+              }
             }
             if (loadedPriority >= openTarget) markReady()
             else pumpPriority()
@@ -364,28 +370,23 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   "0 0 12px 3px rgba(255,252,244,0.95), 0 0 34px 10px rgba(232,179,90,0.5)",
               }}
             />
-            <AnimatePresence>
-              {ready && !igniting && (
-                <motion.span
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.4 }}
-                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.28em] text-starlight transition group-hover:text-stellarlight md:text-xs"
-                >
-                  Enter
-                </motion.span>
-              )}
-            </AnimatePresence>
+            <span
+              className={`font-mono-hud mt-4 h-4 text-[11px] uppercase tracking-[0.28em] text-starlight transition-opacity duration-300 group-hover:text-stellarlight md:text-xs ${
+                ready && !igniting ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              Enter
+            </span>
           </button>
         </div>
 
+        {/* Fixed-height slot prevents any vertical shift when "Continue silently" appears -> CLS 0.000 */}
         <div
           className={`mt-5 flex flex-col items-center gap-2 text-center transition-opacity duration-400 ${
             igniting ? "opacity-0" : "opacity-100"
           }`}
         >
-          <p className="font-cinema text-xs font-normal uppercase tracking-[0.22em] text-starlight/80">
+          <p className="font-cinema h-5 text-xs font-normal uppercase tracking-[0.22em] text-starlight/80">
             {ready
               ? isTouchOrMobile
                 ? "TAP TO ENTER · SOUND ON"
@@ -393,15 +394,19 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
               : "Aligning optical frames"}
           </p>
 
-          {ready && (
+          <div className="flex min-h-[44px] items-center justify-center">
             <button
               type="button"
+              disabled={!ready}
+              tabIndex={ready ? 0 : -1}
               onClick={() => triggerReveal(false)}
-              className="font-mono-hud inline-flex min-h-[44px] items-center justify-center px-5 text-[11px] uppercase tracking-[0.22em] text-starlight/75 underline decoration-starlight/35 underline-offset-4 transition hover:text-starlight md:text-xs"
+              className={`font-mono-hud inline-flex min-h-[44px] items-center justify-center px-5 text-[11px] uppercase tracking-[0.22em] text-starlight/75 underline decoration-starlight/35 underline-offset-4 transition-opacity duration-300 hover:text-starlight md:text-xs ${
+                ready ? "opacity-100" : "pointer-events-none opacity-0"
+              }`}
             >
               Continue silently
             </button>
-          )}
+          </div>
         </div>
       </div>
     </div>
