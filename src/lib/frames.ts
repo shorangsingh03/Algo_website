@@ -17,16 +17,24 @@ export type FrameSet = {
   count: number
 }
 
-export const VERSION = MEDIA_CONFIG.version // "v6"
+export const VERSION = MEDIA_CONFIG.version // "v7"
 
 function makeSet(
   id: FrameSet["id"],
-  cfg: { basePath: string; prefix: string; ext: string; count: number; versionedFolder: boolean },
+  cfg: {
+    basePath: string
+    prefix: string
+    ext: string
+    count: number
+    versionedFolder: boolean
+    folderVersion?: string
+  },
 ): FrameSet {
+  const ver = cfg.folderVersion ?? VERSION
   if (cfg.versionedFolder) {
     return {
       id,
-      base: `${cfg.basePath}/${VERSION}/${cfg.prefix}`,
+      base: `${cfg.basePath}/${ver}/${cfg.prefix}`,
       ext: cfg.ext,
       count: cfg.count,
     }
@@ -34,7 +42,7 @@ function makeSet(
   return {
     id,
     base: `${cfg.basePath}/${cfg.prefix}`,
-    ext: `${cfg.ext}?v=${VERSION}`,
+    ext: `${cfg.ext}?v=${ver}`,
     count: cfg.count,
   }
 }

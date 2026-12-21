@@ -1,23 +1,31 @@
-# ALGORHYTHM 2027 — Part 2 Beat Pacing, Impact & Timing Changelog
+# ALGORHYTHM 2027 — Part 3 Mobile Polish & v7 Portrait Crops Changelog
 
-## 1. Single-Source Beat Pacing Engine (`src/config/beats.ts`, `src/lib/frames.ts`, `src/components/site/FrameBackdrop.tsx`)
-- Created `src/config/beats.ts` defining 14 timed beats (`hero`, `about`, `plunge`, `horizon_line`, `legacy`, `hyperjump`, `factions`, `window`, `poster_arc`, `impact`, `manifest`, `gallery`, `credits`, `faq_cta`) with `{id, startFrame, endFrame, minDwellMs, maxFrameRate, flashAtMs, flashMs, flashKind, soundCue, uiIn, uiOut}`.
-- Implemented a non-locking per-beat speed limiter (`maxFrameRate`) and forward minimum dwell (`minDwellMs`) directly inside `FrameBackdrop.tsx`'s existing rAF loop. Native scroll is never locked or hijacked; `End` key bypasses limiters immediately; `prefers-reduced-motion` and `liteMode` cut dwell to 35% and floor `maxFrameRate` at `36 fps`.
+All changes are strictly scoped behind mobile conditions (`max-width: 820px` or `(pointer: coarse), (hover: none)`), leaving desktop/laptop visuals, framing, and performance 100% unchanged.
 
-## 2. Displayed-Frame Text Sync & Timing Contract (`SiteHero.tsx`, `SceneInterlude.tsx`, `LegacyInterlude.tsx`, `demo.tsx`)
-- **`SiteHero.tsx`**: Enforced 2.8s prologue (`0.6s` in / `1.6s` hold / `0.6s` out) on first visit, skipped prologue hold for returning session visitors, and added a subtle animated scroll hint (`animate-scroll-hint`) after 3s idle on the hero.
-- **`SceneInterlude.tsx` & `LegacyInterlude.tsx`**: Switched text animation states from scroll position to `displayedFrame` telemetry (`uiIn`/`uiOut` from `beats.ts`) via direct DOM `transform`/`opacity` writes (zero React re-renders per frame). Ensures Plunge (`112..130`, 4.5s) is unobstructed with bass swell before `"Where gravity bends light"` (`130..142`, 2s) enters, and Legacy shows `1.2s` of ship before the `3.2s` card hold.
+## 1. Mobile Legacy Card Rebuild (`src/components/site/LegacyInterlude.tsx`)
+- Replaced narrow-collapsing/clipped portrait layers with centered full-width blocks (`w-full min-w-0 max-w-[min(92vw,520px)] mx-auto p-5`).
+- Stacked `THE` / `LEGACY` / `CONTINUES.` sized at `clamp(24px, 7.4vw, 44px)` so the longest word stays `<= 84vw` across `320px–412px`, animating `letter-spacing` from `0.2em` to `0.02em`.
+- Strictly sequenced one text layer at a time (zero overlap): `2026 · THE STAR WARS EDITION` -> stacked Title -> `2027 · DEEP SPACE` -> balanced `16px` sub-line -> 3 `15px` crawl lines shown individually.
 
-## 3. Reworked Flashes & Impact Moment (`CinemaEffects.tsx`, `DustCanvas.tsx`, `FrameBackdrop.tsx`, `src/index.css`)
-- Replaced flat white flashes with timed radial envelopes (`80ms` rise, `<= 120ms` peak, `400ms` soft decay—never `> 0.25s` white): orange-white core on Impact, ice-blue core on Hyperjump, warm ivory-gold pulse on Factions.
-- Added the CSS/canvas Impact moment: expanding dual shockwave rings (`1.6s`), horizontal hit lens-flare streak, finite 6-frame backdrop camera shake (`.impact-shake-6f`, transform-only, off in Lite Mode / reduced motion), and a 2-second ember burst inside `DustCanvas.tsx`.
+## 2. Grey-Smear Immunity & Phone Pacing (`src/components/site/FrameBackdrop.tsx`)
+- Validated `Content-Type: image/*`, blob size, and `bitmap.width/height >= 16` before storing frames in both the Web Worker and fallback path.
+- Never clears the canvas or draws partial/detached bitmaps: holds `lastDrawnBitmap` cleanly when the target frame is still decoding within 24 frames, with 8 permanent keyframes as anchor-jump fallback (`+40 / -15` directional prefetch, `<= 60` decoded cap).
+- Restored phone-only per-rAF jump cap (`<= 2.2` frames/rAF) so fast thumb flicks glide without smears.
+- Reduced beat `minDwellMs` by `15%` (`0.85x`) on phones while preserving each beat's `maxFrameRate` speed limiter; desktop unchanged.
 
-## 4. Single-Source Beat Sound Hooks (`src/lib/audio.ts`, `FrameBackdrop.tsx`)
-- Added `onPlunge()` deep gravity bass swell and removed hardcoded frame triggers from `syncScroll`; `FrameBackdrop` fires `onPlunge`, `onLegacy`, `onHyperjump`, and `onImpact` strictly from `beats.ts`.
+## 3. Zero Milky Bands & Crisp Mobile Scrims (`src/index.css`, `SiteHero.tsx`, `AboutSection.tsx`, `ScheduleSection.tsx`, `FactionsSection.tsx`, `FaqSection.tsx`)
+- Hard-disabled full-screen blend layers (`.film-grain`, `.beat-warm-glow`, `.torch-specular-glow`) on `<= 820px` so mobile GPUs keep pure `#050505` blacks with zero milky grey bands.
+- Tuned `.local-text-scrim::before` on phones to hit `rgba(5,5,5,0)` at `92%` of `closest-side` with `inset: -14% -6%` (no vertical clipping edges).
+- Added `.local-text-scrim` + `.cinema-legible` behind the hero bottom info line (`28 JANUARY 2027 · 09:00 IST · 08 ARENAS`) and confirmed `16px` mobile body copy across About, Factions, Manifest, Dossier, and FAQ.
 
-## 5. Returning-Visitor Fast Path (`SiteLoader.tsx`, `SiteHero.tsx`, `FrameBackdrop.tsx`)
-- Persists `algorhythm_intro_seen_v1` in `sessionStorage` after the first reveal; subsequent visits in the same session run a `1.4s` ENTER reveal and skip the prologue hold.
+## 4. Scoped Sticky Mobile `REGISTER` Pill & Zero Stuck Cursor Dot (`SiteNav.tsx`, `motion-cursor.tsx`, `src/index.css`)
+- Sticky mobile `REGISTER` pill now displays ONLY in cinematic sections (after hero through window + Manifest), automatically hiding via `IntersectionObserver` in `#factions`, `#events`, `#faq`, `#committee`, and `#contact`, plus whenever any sheet, Bridge console, or keyboard is open, and unmounting cleanly via `AnimatePresence`.
+- Added `padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px))` to every `.mobile-section-safe` section on phones (`<= 820px`).
+- `CursorStage` (`motion-cursor.tsx`) now refuses to mount cursor ring/dot DOM nodes on `(pointer: coarse)`, `(hover: none)`, `<= 820px`, or whenever valid mouse coordinates do not yet exist — eliminating any stuck dark dot.
 
-## 6. Live Beat & Audio Debug Overlay (`AudioDebugOverlay.tsx`) & Brighter 4s Gallery (`GallerySection.tsx`)
-- Upgraded `~` overlay with a **Beats** tab displaying current beat, displayed/target frames, limiter state (`FREE` / `RATE_CAPPED` / `DWELL_HOLD` / `SKIPPED`), dwell timer, live `minDwellMs`/`maxFrameRate` nudging, Reset, and **`Copy beats.ts`**, alongside the existing **Audio** tab.
-- Gave `GallerySection.tsx` its own `155svh` sticky 4s runway with brighter, 100% opaque 800px WebP tiles.
+## 5. Mobile Poster Arc Fit (`EventsSection.tsx`, `src/index.css`)
+- Reserved top nav clearance (`74px + safe-area`) and `112px + safe-area` at the bottom (`.mobile-poster-section`).
+- Centered active poster capped at `max-h-[46svh]` and `w-[66vw]`, with `px-[17vw] gap-[1.5vw]` giving `~10vw` peeking neighbors at `scale(0.82)` and `opacity: 0.45`, followed by caption and `44px` `OPEN DOSSIER` / `REGISTER` buttons cleanly above the bottom edge on `375x667` and `360x800`.
+
+## 6. Calibrated `v7` Portrait Crops (`src/config/media.ts`, `src/lib/frames.ts`, `index.html`)
+- Bumped `VERSION` to `v7` for `portrait` and `portraitLite` (`/frames-film-portrait/v7/`, `/frames-film-portrait-lite/v7/`) with `legacy` `focusX: 0.35` (capital ship nose stays in frame) and `hyperjump` `focusX: 0.46`, while keeping desktop pinned to `/frames-film/v6/` untouched.

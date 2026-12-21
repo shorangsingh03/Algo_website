@@ -5,6 +5,7 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 function canUseDesktopCursor(): boolean {
   if (typeof window === "undefined") return false
+  if (window.innerWidth <= 820) return false
   const isFine = window.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false
   const isCoarse = window.matchMedia?.("(pointer: coarse), (hover: none)").matches ?? false
   const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
@@ -12,37 +13,46 @@ function canUseDesktopCursor(): boolean {
 }
 
 /**
- * Minimal <=24px Ring + Dot cinema cursor strictly for desktop fine pointers.
- * Completely unmounted on touch devices ((pointer: coarse) / (hover: none)).
+ * Minimal <=24px Ring + Dot cinema cursor strictly for desktop fine pointers (> 820px).
+ * Never renders any DOM node on touch devices or before real mouse pointer coordinates exist.
  */
 export function CursorStage({ children }: { children: ReactNode }) {
   const { liteMode, torchOn } = useSiteExperience()
   const [enabled, setEnabled] = useState<boolean>(() => canUseDesktopCursor())
+  const [hasCoords, setHasCoords] = useState(false)
   const ringRef = useRef<HTMLDivElement>(null)
   const dotRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const mq = window.matchMedia?.("(hover: hover) and (pointer: fine)")
-    const update = () => setEnabled(canUseDesktopCursor())
+    const update = () => {
+      const ok = canUseDesktopCursor()
+      setEnabled(ok)
+      if (!ok) setHasCoords(false)
+    }
     update()
     mq?.addEventListener?.("change", update)
-    return () => mq?.removeEventListener?.("change", update)
+    window.addEventListener("resize", update, { passive: true })
+    return () => {
+      mq?.removeEventListener?.("change", update)
+      window.removeEventListener("resize", update)
+    }
   }, [])
 
   useEffect(() => {
     if (!enabled) return
 
-    let pointerX = window.innerWidth * 0.5
-    let pointerY = window.innerHeight * 0.5
-    let ringX = pointerX
-    let ringY = pointerY
+    let pointerX = -100
+    let pointerY = -100
+    let ringX = -100
+    let ringY = -100
     let visible = false
     let hoveringInteractive = false
     let pressed = false
     let rafId = 0
 
     const syncTorchElements = () => {
-      if (liteMode || !torchOn) return
+      if (liteMode || !torchOn || !visible) return
       const nodes = document.querySelectorAll<HTMLElement>(".torch-ui")
       if (nodes.length === 0) return
 
@@ -66,7 +76,7 @@ export function CursorStage({ children }: { children: ReactNode }) {
     }
 
     const tick = () => {
-      if (document.hidden) {
+      if (document.hidden || !visible) {
         rafId = 0
         return
       }
@@ -103,16 +113,21 @@ export function CursorStage({ children }: { children: ReactNode }) {
     }
 
     const wake = () => {
-      if (!rafId && !document.hidden) {
+      if (!rafId && !document.hidden && visible) {
         rafId = requestAnimationFrame(tick)
       }
     }
 
     const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
+      if (e.pointerType !== "mouse") return
+      if (!visible) {
+        ringX = e.clientX
+        ringY = e.clientY
+        visible = true
+        setHasCoords(true)
+      }
       pointerX = e.clientX
       pointerY = e.clientY
-      visible = true
       const target = e.target as HTMLElement | null
       hoveringInteractive = Boolean(
         target?.closest("a, button, summary, [role='button'], [data-magnetic]"),
@@ -121,7 +136,11 @@ export function CursorStage({ children }: { children: ReactNode }) {
     }
 
     const onDown = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
+      if (e.pointerType !== "mouse") {
+        visible = false
+        setHasCoords(false)
+        return
+      }
       pressed = true
       wake()
     }
@@ -134,7 +153,7 @@ export function CursorStage({ children }: { children: ReactNode }) {
     const onLeave = () => {
       visible = false
       pressed = false
-      wake()
+      setHasCoords(false)
     }
 
     const onScroll = () => wake()
@@ -144,8 +163,6 @@ export function CursorStage({ children }: { children: ReactNode }) {
     window.addEventListener("pointerup", onUp, { passive: true })
     document.addEventListener("pointerleave", onLeave)
     window.addEventListener("scroll", onScroll, { passive: true })
-
-    wake()
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
@@ -161,7 +178,7 @@ export function CursorStage({ children }: { children: ReactNode }) {
     <div className="cursor-stage">
       {children}
 
-      {enabled && (
+      {enabled && hasCoords && (
         <>
           <div
             ref={ringRef}

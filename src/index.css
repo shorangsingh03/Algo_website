@@ -109,7 +109,7 @@ body {
   overscroll-behavior-y: contain;
   background: #050505;
   color: #F3EFE6;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.6;
 }
 
@@ -156,7 +156,7 @@ body {
   background: transparent;
 }
 
-/* Edge-free black-only local scrim: alpha hits 0 inside closest-side ellipse */
+/* Edge-free black-only local scrim: hits alpha 0 cleanly at 92% of closest-side (zero visible edges) */
 .local-text-scrim {
   position: relative;
   isolation: isolate;
@@ -171,9 +171,9 @@ body {
   background: radial-gradient(
     ellipse closest-side at 50% 50%,
     rgba(5, 5, 5, 0.48) 0%,
-    rgba(5, 5, 5, 0.32) 48%,
-    rgba(5, 5, 5, 0.1) 76%,
-    rgba(5, 5, 5, 0) 100%
+    rgba(5, 5, 5, 0.32) 44%,
+    rgba(5, 5, 5, 0.1) 70%,
+    rgba(5, 5, 5, 0) 92%
   );
 }
 
@@ -183,20 +183,29 @@ body {
     0 6px 28px rgba(5, 5, 5, 0.78);
 }
 
+/* Mobile-only overrides (<= 820px) — desktop stays 100% identical */
 @media (max-width: 820px) {
   html {
     scroll-padding-top: calc(5.25rem + env(safe-area-inset-top, 0px));
   }
 
+  /* Soft black-only scrim on phones, constrained horizontally so overflow-x-clip never creates a hard vertical edge */
   .local-text-scrim::before {
-    inset: -15%;
+    inset: -14% -6%;
     background: radial-gradient(
       ellipse closest-side at 50% 50%,
       rgba(5, 5, 5, 0.54) 0%,
-      rgba(5, 5, 5, 0.36) 50%,
-      rgba(5, 5, 5, 0.12) 78%,
-      rgba(5, 5, 5, 0) 100%
+      rgba(5, 5, 5, 0.36) 44%,
+      rgba(5, 5, 5, 0.12) 70%,
+      rgba(5, 5, 5, 0) 92%
     );
+  }
+
+  /* Guarantee zero milky/grey full-screen blend layers on mobile GPUs */
+  .film-grain,
+  .beat-warm-glow,
+  .torch-specular-glow {
+    display: none !important;
   }
 
   .cinema-legible {
@@ -210,17 +219,29 @@ body {
     max-width: 34ch;
   }
 
+  /* Reserve 96px + safe-area bottom clearance on every phone section so sticky pill never covers content */
   .mobile-section-safe {
-    padding-top: calc(5.5rem + env(safe-area-inset-top, 0px)) !important;
+    padding-top: calc(5.25rem + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) !important;
+    padding-left: 20px !important;
+    padding-right: 20px !important;
+  }
+
+  /* Poster Arc gets dedicated top nav clearance + 112px bottom reservation */
+  .mobile-poster-section {
+    padding-top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: calc(112px + env(safe-area-inset-bottom, 0px)) !important;
     padding-left: 20px !important;
     padding-right: 20px !important;
   }
 }
 
+/* Landscape Phone Compact Layout (844x390, height < 500px) */
 @media (max-height: 500px) and (orientation: landscape) {
-  .mobile-section-safe {
+  .mobile-section-safe,
+  .mobile-poster-section {
     padding-top: calc(4.25rem + env(safe-area-inset-top, 0px)) !important;
-    padding-bottom: 2.5rem !important;
+    padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important;
   }
 
   .mobile-headline {
@@ -228,6 +249,7 @@ body {
   }
 }
 
+/* Smooth black top fade on phones so scrolling text fades cleanly before reaching nav (never milky) */
 .mobile-top-fade {
   display: none;
 }
@@ -239,13 +261,13 @@ body {
     top: 0;
     left: 0;
     right: 0;
-    height: calc(72px + env(safe-area-inset-top, 0px));
+    height: calc(76px + env(safe-area-inset-top, 0px));
     z-index: 35;
     pointer-events: none;
     background: linear-gradient(
       180deg,
-      rgba(5, 5, 5, 0.98) 0%,
-      rgba(5, 5, 5, 0.88) 56%,
+      rgba(5, 5, 5, 0.96) 0%,
+      rgba(5, 5, 5, 0.72) 52%,
       rgba(5, 5, 5, 0) 100%
     );
   }
@@ -322,15 +344,21 @@ body {
   }
 }
 
-@media (hover: none), (pointer: coarse) {
+/* Hard-disable custom cursor, cursor dots, and torch glow on touch & narrow mobile viewports */
+@media (hover: none), (pointer: coarse), (max-width: 820px) {
   .torch-ui {
     -webkit-mask-image: none !important;
     mask-image: none !important;
   }
 
   .torch-specular-glow,
+  .torch-additive-glow,
+  .cursor-ring-only,
+  .cursor-center-dot,
   .cursor-stage [data-cursor] {
     display: none !important;
+    opacity: 0 !important;
+    visibility: hidden !important;
   }
 }
 
@@ -376,7 +404,7 @@ body {
   background: #F3EFE6;
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+@media (hover: hover) and (pointer: fine) and (min-width: 821px) and (prefers-reduced-motion: no-preference) {
   .cursor-stage,
   .cursor-stage * {
     cursor: none !important;
@@ -425,7 +453,6 @@ body {
   animation: legacy-single-sweep 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.35s 1 forwards;
 }
 
-/* Finite 6-frame camera shake on Impact hit (~100ms at 60fps, transform-only, runs ONCE) */
 @keyframes impact-shake-6f {
   0%   { transform: translate3d(0, 0, 0) scale(1); }
   16%  { transform: translate3d(-6px, 4px, 0) scale(1.018); }
@@ -440,7 +467,6 @@ body {
   animation: impact-shake-6f 115ms linear 1 both;
 }
 
-/* Subtle hero scroll hint bob after 3s idle (transform/opacity only) */
 @keyframes scroll-hint-bob {
   0%, 100% {
     transform: translate3d(0, 0, 0);

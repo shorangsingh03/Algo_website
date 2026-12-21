@@ -56,8 +56,15 @@ const load = async (index) => {
   const path = base + String(index + 1).padStart(3, "0") + ext
   const response = await fetch(path)
   if (!response.ok) return
+  const ct = response.headers.get("content-type") || ""
+  if (ct && !ct.startsWith("image/")) return
   const blob = await response.blob()
+  if (!blob || blob.size < 64) return
   const bitmap = await createImageBitmap(blob)
+  if (!bitmap || bitmap.width < 16 || bitmap.height < 16) {
+    if (bitmap) bitmap.close()
+    return
+  }
   self.postMessage({ index, bitmap }, [bitmap])
 }
 
@@ -88,7 +95,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const { liteMode } = useSiteExperience()
   const wrapperRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const sceneLiftRef = useRef<HTMLDivElement>(null)
   const progressBarRef = useRef<HTMLDivElement>(null)
   const activeSectorRef = useRef<string>("I")
   const activeSceneRef = useRef<SceneKey>("hero")
@@ -172,11 +178,11 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let lastScrollY = window.scrollY
     let firstFrame = false
     let lastDrawnBitmap: ImageBitmap | null = null
+    let lastDrawnIndex = -1
     let segments: AnchorSegment[] = []
     let lastCanvasCssW = 0
     let lastCanvasCssH = 0
 
-    // Per-beat pacing state (zero scroll lock — purely smooths displayedFrame)
     let activeBeatId = "hero"
     let beatEnteredMs = performance.now()
     let beatFlashFired = false
@@ -203,12 +209,22 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     wakeRef.current = wake
 
     const store = (index: number, bitmap: ImageBitmap) => {
-      if (cancelled) {
-        bitmap.close()
+      if (cancelled || !bitmap || bitmap.width < 16 || bitmap.height < 16) {
+        try {
+          bitmap?.close()
+        } catch {
+          // ignore
+        }
         return
       }
       const previous = frames.get(index)
-      if (previous && previous !== lastDrawnBitmap) previous.close()
+      if (previous && previous !== lastDrawnBitmap) {
+        try {
+          previous.close()
+        } catch {
+          // ignore
+        }
+      }
       frames.set(index, bitmap)
       needsDraw = true
       if (!firstFrame) {
@@ -225,16 +241,21 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     const decodeHere = (index: number) => {
       void fetch(frameUrl(set, index))
-        .then((response) => (response.ok ? response.blob() : null))
+        .then((response) => {
+          if (!response.ok) return null
+          const ct = response.headers.get("content-type") || ""
+          if (ct && !ct.startsWith("image/")) return null
+          return response.blob()
+        })
         .then(async (blob) => {
-          if (!blob || cancelled) return
+          if (!blob || blob.size < 64 || cancelled) return
           const bitmap = await createImageBitmap(blob)
           store(index, bitmap)
         })
         .catch(() => {})
     }
 
-    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide)
+    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide -> zero redraw smear)
     const sizeCanvas = (force = false) => {
       const rect = wrapper.getBoundingClientRect()
       const cssW = Math.max(1, Math.round(rect.width || window.innerWidth))
@@ -345,6 +366,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return liteMode ? clamped & ~1 : clamped
     }
 
+    // Directional prefetch (+40 ahead, -15 behind) + permanent 8 keyframes
     const requestWindow = (center: number) => {
       const step = liteMode ? 2 : 1
       const ahead = 40
@@ -383,6 +405,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
+    // Strict <= 60 decoded bitmap cap (never evict 8 permanent keyframes or active lastDrawnBitmap)
     const evict = (center: number) => {
       const maxTotal = liteMode ? 44 : 60
       if (frames.size <= maxTotal) return
@@ -394,67 +417,96 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       for (let i = 0; i < Math.min(toDrop, evictable.length); i++) {
         const idx = evictable[i]
         const bmp = frames.get(idx)
-        if (bmp) {
+        if (bmp && bmp !== lastDrawnBitmap) {
           frames.delete(idx)
-          bmp.close()
+          try {
+            bmp.close()
+          } catch {
+            // ignore
+          }
         }
       }
     }
 
-    const findNearest = (index: number): ImageBitmap | null => {
+    // ZERO GREY SMEARS / ZERO BLANK FRAMES:
+    // 1. Exact decoded frame if present
+    // 2. Otherwise keep drawing lastDrawnBitmap if within 24 frames (smooth hold while decoding!)
+    // 3. On big jumps (anchor click), fall back to nearest decoded frame (incl. 8 permanent keyframes)
+    const resolveBestFrame = (index: number): { bitmap: ImageBitmap; frameIdx: number } | null => {
       const exact = frames.get(index)
-      if (exact) return exact
+      if (exact && exact.width >= 16 && exact.height >= 16) {
+        return { bitmap: exact, frameIdx: index }
+      }
+
+      if (
+        lastDrawnBitmap &&
+        lastDrawnBitmap.width >= 16 &&
+        lastDrawnBitmap.height >= 16 &&
+        Math.abs(index - lastDrawnIndex) <= 24
+      ) {
+        return { bitmap: lastDrawnBitmap, frameIdx: lastDrawnIndex }
+      }
+
       let best: ImageBitmap | null = null
+      let bestIdx = lastDrawnIndex
       let bestDist = Infinity
       for (const [k, bmp] of frames.entries()) {
+        if (!bmp || bmp.width < 16 || bmp.height < 16) continue
         const d = Math.abs(k - index)
         if (d < bestDist) {
           bestDist = d
           best = bmp
+          bestIdx = k
         }
       }
-      return best ?? lastDrawnBitmap
+      if (best) return { bitmap: best, frameIdx: bestIdx }
+      if (lastDrawnBitmap && lastDrawnBitmap.width >= 16 && lastDrawnBitmap.height >= 16) {
+        return { bitmap: lastDrawnBitmap, frameIdx: lastDrawnIndex }
+      }
+      return null
     }
 
     const draw = () => {
       needsDraw = false
       const index = quantizeIndex(shownFrame)
-      const frame = findNearest(index)
-      if (!frame) return
+      const resolved = resolveBestFrame(index)
+      if (!resolved) return
+
+      const { bitmap, frameIdx } = resolved
       const cw = canvas.width
       const ch = canvas.height
-      const iw = frame.width
-      const ih = frame.height
-      if (!cw || !ch || !iw || !ih) return
+      const iw = bitmap.width
+      const ih = bitmap.height
+      if (!cw || !ch || iw < 16 || ih < 16) return
 
       const scale = Math.max(cw / iw, ch / ih)
       const drawW = iw * scale
       const drawH = ih * scale
 
       const focusX =
-        set.id === "landscape" && isTouchOrMobile ? getFocusXForFrame(index) : 0.5
+        set.id === "landscape" && isTouchOrMobile ? getFocusXForFrame(frameIdx) : 0.5
       const ox = (cw - drawW) * focusX
       const oy = (ch - drawH) * 0.5
 
-      ctx.imageSmoothingEnabled = true
-      ctx.imageSmoothingQuality = liteMode ? "low" : "medium"
-      ctx.drawImage(frame, ox, oy, drawW, drawH)
-      lastDrawnBitmap = frame
-      drawn = index
+      try {
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = liteMode ? "low" : "medium"
+        ctx.drawImage(bitmap, ox, oy, drawW, drawH)
+        lastDrawnBitmap = bitmap
+        lastDrawnIndex = frameIdx
+        drawn = index
+      } catch {
+        // Keep existing canvas content untouched if a bitmap is momentarily unavailable
+      }
     }
 
-    const applySceneLift = (key: SceneKey) => {
+    const applySceneTheme = (key: SceneKey) => {
       const grade = SCENE_GRADES[key]
-      if (sceneLiftRef.current) {
-        sceneLiftRef.current.style.backgroundColor = grade.liftColor
-        sceneLiftRef.current.style.opacity = String(grade.liftOpacity)
-      }
       document.documentElement.style.setProperty("--torch-rgb", grade.torchRgb)
     }
 
-    applySceneLift("hero")
+    applySceneTheme("hero")
 
-    // Single-source sound & flash cue dispatcher driven strictly by beats.ts
     const fireBeatSound = (cue: BeatConfig["soundCue"]) => {
       if (!cue) return
       if (cue === "plunge") spaceAudio.onPlunge()
@@ -499,7 +551,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
       if (grade.key !== activeSceneRef.current) {
         activeSceneRef.current = grade.key
-        applySceneLift(grade.key)
+        applySceneTheme(grade.key)
       }
       if (progressBarRef.current) {
         progressBarRef.current.style.transform = `scaleY(${progress.toFixed(4)})`
@@ -546,7 +598,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const { frame: nextTarget, introActive } = computeScrollFrame()
       targetFrame = nextTarget
 
-      // Determine current beat from DISPLAYED frame
       let currentBeat = getBeatForFrame(shownFrame)
       if (currentBeat.id !== activeBeatId) {
         activeBeatId = currentBeat.id
@@ -554,7 +605,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         beatFlashFired = false
         beatSoundFired = false
 
-        // Fire non-impact sound cues immediately when entering the beat forward
         if (currentBeat.soundCue && currentBeat.soundCue !== "impact" && scrollDir > 0) {
           beatSoundFired = true
           fireBeatSound(currentBeat.soundCue)
@@ -564,19 +614,22 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const beatElapsedMs = now - beatEnteredMs
       const skipActive = now < skipUntilMs
 
-      // Effective dwell & speed cap (relaxed in liteMode / prefers-reduced-motion: shorter dwell, >=36 fps)
+      // Phone minDwellMs reduced by 15% (0.85x) while keeping the beat speed limiter active;
+      // liteMode / reduced-motion stay at 0.35x dwell & >= 36 fps; desktop is 100% unchanged!
       const effectiveMinDwell = skipActive
         ? 0
         : relaxedPacing
           ? Math.round(currentBeat.minDwellMs * 0.35)
-          : currentBeat.minDwellMs
+          : isTouchOrMobile
+            ? Math.round(currentBeat.minDwellMs * 0.85)
+            : currentBeat.minDwellMs
+
       const effectiveMaxFps = skipActive
         ? 240
         : relaxedPacing
           ? Math.max(currentBeat.maxFrameRate, 36)
           : currentBeat.maxFrameRate
 
-      // Trigger timed beat flash (and impact sound + shockwave + embers) from beats.ts
       if (
         !beatFlashFired &&
         currentBeat.flashAtMs !== undefined &&
@@ -598,14 +651,21 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       let limiterState: LimiterState = skipActive ? "SKIPPED" : "FREE"
 
       if (!introActive && !skipActive) {
-        // Forward advancement obeys per-beat maxFrameRate & minDwellMs (never locks page scroll!)
+        // On phones, cap maximum frame jump per rAF so very fast flicks glide cleanly inside prefetched cache
+        if (isTouchOrMobile) {
+          const maxPhoneJump = 2.2
+          if (Math.abs(stepDelta) > maxPhoneJump) {
+            stepDelta = Math.sign(stepDelta) * maxPhoneJump
+            if (stepDelta > 0) limiterState = "RATE_CAPPED"
+          }
+        }
+
         if (stepDelta > 0) {
           const maxStepForBeat = effectiveMaxFps * dtSec
           if (stepDelta > maxStepForBeat) {
             stepDelta = maxStepForBeat
             limiterState = "RATE_CAPPED"
           }
-          // Hold at current beat's boundary until minDwellMs has elapsed
           const boundaryLimit = currentBeat.endFrame - 0.05
           if (
             effectiveMinDwell > 0 &&
@@ -615,9 +675,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
             stepDelta = Math.max(0, boundaryLimit - shownFrame)
             limiterState = "DWELL_HOLD"
           }
-        } else if (stepDelta < 0 && isTouchOrMobile) {
-          // Reverse flicks on phones still glide smoothly without tearing
-          stepDelta = Math.max(stepDelta, -3.2)
         }
       }
 
@@ -626,7 +683,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         shownFrame = targetFrame
       }
 
-      // Refresh beat reference if shownFrame crossed into the next beat on this tick
       const nextBeat = getBeatForFrame(shownFrame)
       if (nextBeat.id !== currentBeat.id) {
         currentBeat = nextBeat
@@ -658,7 +714,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         evict(index)
       }
 
-      // Stop rAF when settled & not holding dwell / pending flash (saves battery & heat)
       const settled =
         !introActive &&
         !holdingDwell &&
@@ -682,7 +737,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       wake()
     }
 
-    // End key instantly releases beat dwell/rate limiters so keyboard users can skip straight to bottom
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName
       if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return
@@ -750,7 +804,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         worker.terminate()
       }
       if (workerUrl) URL.revokeObjectURL(workerUrl)
-      for (const frame of frames.values()) frame.close()
+      for (const frame of frames.values()) {
+        try {
+          frame.close()
+        } catch {
+          // ignore
+        }
+      }
       frames.clear()
       lastDrawnBitmap = null
     }
@@ -762,7 +822,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       aria-hidden="true"
       className="backdrop-viewport pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050505]"
     >
-      {/* Finite 6-frame camera shake on Impact hit (transform-only, re-triggered via animation key) */}
       <div
         key={impactShakeKey}
         className={`h-full w-full ${impactShakeKey > 0 ? "impact-shake-6f" : ""}`}
@@ -774,17 +833,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         />
       </div>
 
-      {/* Zero runtime black lift (transparent in v6 graded build) */}
-      <div
-        ref={sceneLiftRef}
-        className="absolute inset-0 transition-colors duration-700"
-        style={{
-          backgroundColor: SCENE_GRADES.hero.liftColor,
-          opacity: SCENE_GRADES.hero.liftOpacity,
-        }}
-      />
-
-      {/* Edge-only subtle vignette capped at 20% opacity */}
+      {/* Subtle edge-only vignette capped at 20% opacity (zero milky lift layer) */}
       <div
         className="absolute inset-0"
         style={{

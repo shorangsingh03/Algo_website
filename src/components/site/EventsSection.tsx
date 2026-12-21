@@ -34,8 +34,6 @@ export default function EventsSection() {
   const stageRef = useRef<HTMLDivElement>(null)
   const mobileTrackRef = useRef<HTMLDivElement>(null)
   const mobileCardRefs = useRef<Array<HTMLButtonElement | null>>([])
-  const touchTorchRef = useRef<HTMLDivElement>(null)
-  const touchRafRef = useRef<number>(0)
   const dragStartRef = useRef<{ x: number; moved: boolean } | null>(null)
   const dossierSwipeStartY = useRef<number | null>(null)
 
@@ -160,12 +158,6 @@ export default function EventsSection() {
   }, [isMobile, mode])
 
   useEffect(() => {
-    return () => {
-      if (touchRafRef.current) cancelAnimationFrame(touchRafRef.current)
-    }
-  }, [])
-
-  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (dossier && e.key === "Escape") {
         setDossier(null)
@@ -198,24 +190,7 @@ export default function EventsSection() {
     }
   }, [dossier])
 
-  const updateTouchTorch = (container: HTMLElement | null, clientX: number, clientY: number, show: boolean) => {
-    if (liteMode || !container) return
-    const glow = touchTorchRef.current
-    if (!glow) return
-    if (touchRafRef.current) cancelAnimationFrame(touchRafRef.current)
-    touchRafRef.current = requestAnimationFrame(() => {
-      const r = container.getBoundingClientRect()
-      glow.style.setProperty("--tx", `${(clientX - r.left).toFixed(1)}px`)
-      glow.style.setProperty("--ty", `${(clientY - r.top).toFixed(1)}px`)
-      glow.style.opacity = show ? "1" : "0"
-    })
-  }
-
-  const hideTouchTorch = () => {
-    if (touchTorchRef.current) touchTorchRef.current.style.opacity = "0"
-  }
-
-  // Desktop 3D cylinder geometry: active poster ~58vh tall, solid #050505 cards (zero see-through bleed!)
+  // Desktop 3D cylinder geometry (100% unchanged from Part 1)
   const posterH = Math.max(320, Math.min(stageBox.h * 0.96, 560))
   const posterW = Math.min(posterH * 0.78, stageBox.w * 0.36)
   const radius = Math.max(stageBox.w * 0.44, posterW * 2.05)
@@ -242,21 +217,21 @@ export default function EventsSection() {
       id="events"
       data-frame-start="252"
       data-frame-end="294"
-      className="cv-section mobile-section-safe relative flex min-h-[100dvh] flex-col justify-center overflow-x-clip px-5 pb-12 pt-24 sm:px-10 lg:px-14"
+      className="cv-section mobile-poster-section relative flex min-h-[100dvh] flex-col justify-start overflow-x-clip px-5 pb-12 pt-24 sm:px-10 md:justify-center lg:px-14"
     >
-      <div className="relative z-10 mx-auto flex w-full max-w-[1440px] flex-col">
-        {/* Header Bar — NO torch-ui dim mask; heading 28-32px at 85% opacity */}
-        <div className="local-text-scrim flex flex-wrap items-end justify-between gap-3 border-b border-starlight/[0.18] pb-3.5">
+      <div className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1440px] flex-col">
+        {/* Compact Header Bar */}
+        <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/[0.18] pb-2.5 md:gap-3 md:pb-3.5">
           <div>
-            <span className="font-mono-hud text-[11px] uppercase tracking-[0.26em] text-stellar md:text-xs md:tracking-[0.3em]">
+            <span className="font-mono-hud text-[11px] uppercase tracking-[0.24em] text-stellar md:text-xs md:tracking-[0.3em]">
               IV · Observation Deck
             </span>
-            <h2 className="mobile-headline font-cinema cinema-legible mt-1.5 text-2xl font-extralight tracking-[-0.02em] text-starlight/85 md:text-[30px] md:leading-[1.15]">
+            <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-extralight tracking-[-0.02em] text-starlight/90 md:mt-1.5 md:text-[30px] md:leading-[1.15]">
               The <strong className="font-bold text-white">Poster</strong> Arc.
             </h2>
           </div>
 
-          <div className="font-mono-hud flex items-center gap-5 text-[11px] uppercase tracking-[0.18em] md:gap-6 md:text-xs md:tracking-[0.2em]">
+          <div className="font-mono-hud flex items-center gap-4 text-[11px] uppercase tracking-[0.16em] md:gap-6 md:text-xs md:tracking-[0.2em]">
             <button
               type="button"
               onClick={() => {
@@ -293,38 +268,16 @@ export default function EventsSection() {
 
         {mode === "cylinder" ? (
           isMobile ? (
-            /* ================= MOBILE DEDICATED SCROLL-SNAP POSTER ARC (<= 820px — Part A preserved) ================= */
-            <div className="mt-5 flex flex-col items-center">
-              <div
-                className="relative -mx-5 w-screen overflow-hidden"
-                onPointerDown={(e) => {
-                  if (e.pointerType === "touch") updateTouchTorch(e.currentTarget, e.clientX, e.clientY, true)
-                }}
-                onPointerMove={(e) => {
-                  if (e.pointerType === "touch") updateTouchTorch(e.currentTarget, e.clientX, e.clientY, true)
-                }}
-                onPointerUp={hideTouchTorch}
-                onPointerCancel={hideTouchTorch}
-              >
-                {!liteMode && (
-                  <div
-                    ref={touchTorchRef}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
-                    style={{
-                      mixBlendMode: "soft-light",
-                      background:
-                        "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.24) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
-                    }}
-                  />
-                )}
-
+            /* ================= MOBILE POSTER ARC (<= 820px): max 46svh x 66vw, ~10vw peeking neighbors, clean bottom fit ================= */
+            <div className="mt-3 flex w-full min-w-0 flex-col items-center">
+              <div className="relative -mx-5 w-screen overflow-hidden">
+                {/* 66vw centered poster + px-[17vw] + gap-[1.5vw] -> neighbors peek ~10vw at scale 0.82 & opacity 0.45 */}
                 <div
                   ref={mobileTrackRef}
                   role="region"
                   aria-roledescription="carousel"
                   aria-label="ALGORHYTHM 2027 Mission Posters"
-                  className="no-scrollbar flex snap-x snap-mandatory items-center gap-[2vw] overflow-x-auto px-[14vw] py-2"
+                  className="no-scrollbar flex snap-x snap-mandatory items-center gap-[1.5vw] overflow-x-auto px-[17vw] py-1.5"
                   style={{ scrollSnapType: "x mandatory" }}
                 >
                   {EVENTS.map((ev, idx) => {
@@ -349,9 +302,9 @@ export default function EventsSection() {
                         style={{
                           transform: isLit ? "scale(1)" : "scale(0.82)",
                         }}
-                        className={`relative aspect-[3/4] max-h-[52svh] w-[72vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
+                        className={`relative aspect-[3/4] h-[min(46svh,88vw)] max-h-[46svh] w-[66vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
                           isLit
-                            ? "ring-1 ring-[#E8B35A] shadow-[0_20px_54px_rgba(0,0,0,0.88)]"
+                            ? "ring-1 ring-[#E8B35A] shadow-[0_18px_46px_rgba(0,0,0,0.88)]"
                             : "ring-1 ring-starlight/[0.18]"
                         }`}
                       >
@@ -372,8 +325,9 @@ export default function EventsSection() {
                 </div>
               </div>
 
-              <div className="local-text-scrim mt-4 flex w-full flex-col items-center text-center">
-                <div className="font-mono-hud flex items-center gap-3 text-[11px] uppercase tracking-[0.22em]">
+              {/* Caption + OPEN DOSSIER / REGISTER (>= 44px tall, 12px gap, >= 12px bottom clearance) */}
+              <div className="local-text-scrim mt-3 flex w-full min-w-0 flex-col items-center pb-3 text-center">
+                <div className="font-mono-hud flex items-center gap-3 text-[11px] uppercase tracking-[0.2em]">
                   <span className="text-starlight/85">
                     {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
                   </span>
@@ -381,18 +335,18 @@ export default function EventsSection() {
                   <span style={{ color: faction.hex }}>{faction.name}</span>
                 </div>
 
-                <h3 className="font-cinema cinema-legible mt-1.5 text-2xl font-semibold text-starlight">
+                <h3 className="font-cinema cinema-legible mt-1 text-xl font-semibold text-starlight">
                   {active.name}
                 </h3>
 
-                <div className="mt-4 grid w-full max-w-sm grid-cols-2 gap-3">
+                <div className="mt-3 grid w-full max-w-sm grid-cols-2 gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       spaceAudio.onUi("tick")
                       setDossier(active)
                     }}
-                    className="font-mono-hud inline-flex min-h-[46px] items-center justify-center gap-1.5 border border-starlight/35 px-3 text-[11px] uppercase tracking-[0.18em] text-starlight transition active:scale-[0.98]"
+                    className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-starlight/40 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition active:scale-[0.98]"
                   >
                     <span>Open Dossier</span>
                   </button>
@@ -402,7 +356,7 @@ export default function EventsSection() {
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => spaceAudio.onUi("tick")}
-                    className="font-mono-hud inline-flex min-h-[46px] items-center justify-center gap-1.5 bg-starlight px-3 text-[11px] font-medium uppercase tracking-[0.18em] text-[#050505] transition active:scale-[0.98]"
+                    className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#050505] transition active:scale-[0.98]"
                   >
                     <span>Register</span>
                     <ArrowUpRight className="h-3.5 w-3.5" />
@@ -411,7 +365,7 @@ export default function EventsSection() {
               </div>
             </div>
           ) : (
-            /* ================= DESKTOP 3D CYLINDER ARC (> 820px): 58vh, ZERO see-through bleed ================= */
+            /* ================= DESKTOP 3D CYLINDER ARC (> 820px — 100% UNCHANGED) ================= */
             <div className="mt-5 flex flex-col items-center">
               <div
                 ref={stageRef}
@@ -451,8 +405,6 @@ export default function EventsSection() {
                   const tx = Math.sin(rad) * radius
                   const tz = (Math.cos(rad) - 1) * radius
                   const scale = isLit ? 1 : abs === 1 ? 0.82 : 0.68
-                  // Solid #050505 card wrapper stays opacity: 1 when visible (ZERO see-through footage bleed);
-                  // dimming happens purely on the <img> inside against pure black!
                   const imgOpacity = isLit ? 1 : abs === 1 ? 0.5 : 0.28
 
                   return (
@@ -503,7 +455,6 @@ export default function EventsSection() {
                 })}
               </div>
 
-              {/* Larger Caption, Larger Buttons, and Visible Arrow-Key Hint */}
               <div className="local-text-scrim mt-5 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/[0.18] pt-5 sm:flex-row">
                 <div className="text-center sm:text-left">
                   <div className="font-mono-hud flex items-center justify-center gap-3 text-xs uppercase tracking-[0.24em] sm:justify-start">
@@ -558,7 +509,7 @@ export default function EventsSection() {
             </div>
           )
         ) : (
-          <div className="mt-5">
+          <div className="mt-4">
             <Suspense
               fallback={
                 <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/[0.16] font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/70">
@@ -670,10 +621,10 @@ export default function EventsSection() {
                     <h3 className="font-cinema text-2xl font-semibold tracking-[-0.02em] text-starlight sm:text-3xl">
                       {dossier.name}
                     </h3>
-                    <p className="mt-2 text-[15px] font-medium leading-snug text-stellarlight md:text-[17px]">
+                    <p className="mt-2 text-[16px] font-medium leading-snug text-stellarlight md:text-[17px]">
                       {dossier.hook}
                     </p>
-                    <p className="mt-2.5 text-[15px] leading-relaxed text-starlight/90 md:text-[17px]">
+                    <p className="mt-2.5 text-[16px] leading-relaxed text-starlight/90 md:text-[17px]">
                       {dossier.summary}
                     </p>
                   </div>
@@ -683,7 +634,7 @@ export default function EventsSection() {
                   <span className="font-mono-hud block text-xs uppercase tracking-[0.2em] text-starlight/70">
                     Signature Moment
                   </span>
-                  <p className="mt-1 text-[15px] italic text-starlight/95 md:text-[17px]">
+                  <p className="mt-1 text-[16px] italic text-starlight/95 md:text-[17px]">
                     {dossier.signatureMoment}
                   </p>
                 </div>
@@ -695,7 +646,7 @@ export default function EventsSection() {
                       <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
                         Format
                       </dt>
-                      <dd className="mt-0.5 text-[15px] text-starlight">{dossier.format}</dd>
+                      <dd className="mt-0.5 text-[16px] text-starlight md:text-[15px]">{dossier.format}</dd>
                     </div>
                   </div>
 
@@ -705,7 +656,7 @@ export default function EventsSection() {
                       <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
                         Team Size
                       </dt>
-                      <dd className="mt-0.5 text-[15px] text-starlight">{dossier.teamSize}</dd>
+                      <dd className="mt-0.5 text-[16px] text-starlight md:text-[15px]">{dossier.teamSize}</dd>
                     </div>
                   </div>
 
@@ -715,7 +666,7 @@ export default function EventsSection() {
                       <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
                         Entry Fee
                       </dt>
-                      <dd className="font-mono-hud mt-0.5 text-[15px] text-stellarlight">
+                      <dd className="font-mono-hud mt-0.5 text-[16px] text-stellarlight md:text-[15px]">
                         {dossier.fee}
                       </dd>
                     </div>
@@ -756,7 +707,7 @@ export default function EventsSection() {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => spaceAudio.onUi("tick")}
-                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-starlight px-5 text-xs font-medium uppercase tracking-[0.2em] text-[#050505] transition hover:bg-stellarlight"
+                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-xs font-medium uppercase tracking-[0.2em] text-[#050505] transition hover:bg-stellarlight"
                 >
                   <span>Register Now</span>
                   <ArrowUpRight className="h-4 w-4" />

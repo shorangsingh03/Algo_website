@@ -14,7 +14,6 @@ export default function FactionsSection() {
   const meta = FACTION_META[faction]
   const factionEvents = EVENTS.filter((e) => e.faction === faction)
 
-  // Fade the entire Factions UI out 300ms ahead of the white transition flash (~frame 211..221)
   useEffect(() => {
     return subscribeFrameTelemetry(({ frame }) => {
       const approachingFlash = frame >= 211 && frame <= 222
@@ -37,7 +36,7 @@ export default function FactionsSection() {
       className="cv-section mobile-section-safe relative flex min-h-[100svh] items-center px-5 pb-24 pt-32 sm:px-10 lg:px-16"
     >
       <div
-        className={`relative z-10 mx-auto w-full max-w-[1360px] transition-opacity duration-300 ease-out ${
+        className={`relative z-10 mx-auto w-full min-w-0 max-w-[1360px] transition-opacity duration-300 ease-out ${
           hideForFlash ? "pointer-events-none opacity-0" : "opacity-100"
         }`}
       >
@@ -56,13 +55,12 @@ export default function FactionsSection() {
               Choose your <strong className="font-bold text-white">side</strong> — the ship remembers.
             </h2>
 
-            <p className="font-cinema cinema-legible mt-4 max-w-[50ch] text-[15px] font-normal leading-relaxed text-starlight/90 md:text-[17px]">
+            <p className="font-cinema cinema-legible mt-4 max-w-[50ch] text-[16px] font-normal leading-relaxed text-starlight/90 md:text-[17px]">
               Pick a faction to tint the vessel&apos;s instruments and stamp your Crew Boarding Pass.
             </p>
           </div>
 
-          {/* 3-Column Philosophy Picker: Inactive = 65% opacity (readable, zero torch crush), Active = 100% + 2px gold underline */}
-          <div className="local-text-scrim mt-10 grid grid-cols-1 gap-8 border-y border-starlight/[0.18] py-7 md:grid-cols-3">
+          <div className="local-text-scrim mt-9 grid grid-cols-1 gap-7 border-y border-starlight/[0.18] py-7 md:mt-10 md:grid-cols-3 md:gap-8">
             {ORDER.map((id) => {
               const item = FACTION_META[id]
               const active = faction === id
@@ -75,7 +73,7 @@ export default function FactionsSection() {
                     setFaction(id)
                     spaceAudio.onUi("tick")
                   }}
-                  className={`group flex flex-col justify-between text-left transition-opacity duration-250 focus:outline-none ${
+                  className={`group flex min-h-[44px] w-full min-w-0 flex-col justify-between text-left transition-opacity duration-250 focus:outline-none ${
                     active ? "opacity-100" : "opacity-65 hover:opacity-95"
                   }`}
                 >
@@ -101,13 +99,13 @@ export default function FactionsSection() {
                       {item.name}
                     </p>
 
-                    <p className="cinema-legible mt-2 text-[15px] font-normal leading-relaxed text-starlight md:text-[17px]">
+                    <p className="cinema-legible mt-2 text-[16px] font-normal leading-relaxed text-starlight md:text-[17px]">
                       {item.lore}
                     </p>
                   </div>
 
                   <div
-                    className={`mt-6 w-full transition-all duration-300 ${
+                    className={`mt-5 w-full transition-all duration-300 md:mt-6 ${
                       active ? "h-[2px] bg-[#E8B35A]" : "h-px bg-starlight/30 group-hover:bg-starlight/60"
                     }`}
                   />
@@ -116,7 +114,6 @@ export default function FactionsSection() {
             })}
           </div>
 
-          {/* Event NAMES ONLY */}
           <AnimatePresence mode="wait">
             <motion.div
               key={faction}
@@ -130,15 +127,15 @@ export default function FactionsSection() {
                 {meta.name} · Aligned Roster
               </p>
 
-              <div className="grid grid-cols-1 gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-x-10 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
                 {factionEvents.map((ev) => (
                   <button
                     key={ev.id}
                     type="button"
                     onClick={() => jumpToEventPoster(ev.id)}
-                    className="group flex min-h-12 items-center justify-between gap-4 border-b border-starlight/[0.18] py-3.5 text-left transition hover:border-stellar"
+                    className="group flex min-h-[48px] w-full min-w-0 items-center justify-between gap-4 border-b border-starlight/[0.18] py-3 text-left transition hover:border-stellar"
                   >
-                    <span className="cinema-legible text-[15px] font-medium text-starlight transition group-hover:text-stellarlight md:text-[17px]">
+                    <span className="cinema-legible text-[16px] font-medium text-starlight transition group-hover:text-stellarlight md:text-[17px]">
                       {ev.name}
                     </span>
                     <ArrowUpRight className="h-4 w-4 shrink-0 text-starlight/75 transition group-hover:text-stellar" />

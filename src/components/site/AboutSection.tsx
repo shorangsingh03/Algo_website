@@ -17,13 +17,13 @@ export default function AboutSection() {
       data-frame-end="112"
       className="cv-section mobile-section-safe relative flex min-h-[100svh] items-center px-5 pb-24 pt-32 sm:px-10 lg:px-16"
     >
-      <div className="relative z-10 mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end lg:gap-12">
+      <div className="relative z-10 mx-auto grid w-full min-w-0 max-w-[1360px] grid-cols-1 gap-10 lg:grid-cols-12 lg:items-end lg:gap-12">
         <motion.div
           initial={{ opacity: 0, y: 22 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-          className="local-text-scrim lg:col-span-7"
+          className="local-text-scrim min-w-0 lg:col-span-7"
         >
           <span className="font-mono-hud text-[11px] uppercase tracking-[0.26em] text-stellar md:text-xs md:tracking-[0.28em]">
             II · Mission Briefing
@@ -33,7 +33,7 @@ export default function AboutSection() {
             A <strong className="font-bold text-white">battleground</strong> of intellect.
           </h2>
 
-          <div className="cinema-legible mt-6 max-w-[52ch] space-y-4 text-[15px] font-normal leading-relaxed text-starlight/95 sm:mt-7 sm:space-y-5 md:text-[18px]">
+          <div className="cinema-legible mt-6 max-w-[52ch] space-y-4 text-[16px] font-normal leading-relaxed text-starlight/95 sm:mt-7 sm:space-y-5 md:text-[18px]">
             {ABOUT_PARAGRAPHS.map((p, idx) => (
               <p key={idx}>
                 {p.highlight && (
@@ -60,7 +60,7 @@ export default function AboutSection() {
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true, amount: 0.3 }}
           transition={{ duration: 0.75, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-          className="local-text-scrim lg:col-span-5"
+          className="local-text-scrim min-w-0 lg:col-span-5"
         >
           <dl className="border-t border-starlight/25">
             {SPECS.map((item) => (
@@ -71,7 +71,7 @@ export default function AboutSection() {
                 <dt className="font-mono-hud cinema-legible text-[11px] uppercase tracking-[0.2em] text-starlight/85 md:text-xs">
                   {item.term}
                 </dt>
-                <dd className="cinema-legible text-[15px] font-medium text-starlight md:text-[17px]">
+                <dd className="cinema-legible text-[16px] font-medium text-starlight md:text-[17px]">
                   {item.value}
                 </dd>
               </div>

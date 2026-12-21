@@ -1,6 +1,6 @@
 // SINGLE MEDIA & EXPOSURE CONFIGURATION
-// v6 bakes the contrast grade (crushed blacks, crisp highlights, saturation, unsharp) directly into
-// the WebP frames at export time (zero runtime cost, zero runtime screen-blend haze).
+// v7 updates portrait & portrait-lite crops (legacy ship focusX 0.35, hyperjump 0.46) with Part 1 contrast grade baked in.
+// Desktop remains pinned on v6 (zero visual or performance change).
 
 export type SceneKey =
   | "hero"
@@ -15,10 +15,10 @@ export interface SceneGrade {
   key: SceneKey
   startFrame: number
   endFrame: number
-  /** Disabled at runtime (transparent / 0) because contrast grade is baked into v6 frames */
+  /** Disabled at runtime (transparent / 0) because contrast grade is baked into exported frames */
   liftColor: string
   liftOpacity: number
-  /** Subtle torch specular tint (RGB triplet, soft-light only — never lifts pure black) */
+  /** Subtle torch specular tint (RGB triplet, desktop soft-light only — never lifts pure black) */
   torchRgb: string
   /** Ambient dust particle tint (RGB triplet) and whether dust renders on this scene */
   dustRgb: string
@@ -46,11 +46,12 @@ export interface SceneRange {
   mapY: number
 }
 
+// Calibrated for v7 portrait crops: capital ship nose kept cleanly inside frame (0.35), hyperjump thrusters centered (0.46)
 export const PORTRAIT_FOCUS_STOPS: PortraitFocusStop[] = [
   { name: "hero", startFrame: 0, endFrame: 111, focusX: 0.82, zoom: 1.0 },
   { name: "plunge", startFrame: 112, endFrame: 141, focusX: 0.5, zoom: 1.0 },
-  { name: "legacy", startFrame: 142, endFrame: 175, focusX: 0.48, zoom: 1.0 },
-  { name: "hyperjump", startFrame: 176, endFrame: 217, focusX: 0.48, zoom: 1.0 },
+  { name: "legacy", startFrame: 142, endFrame: 175, focusX: 0.35, zoom: 1.0 },
+  { name: "hyperjump", startFrame: 176, endFrame: 217, focusX: 0.46, zoom: 1.0 },
   { name: "window", startFrame: 218, endFrame: 293, focusX: 0.4, zoom: 1.0 },
   { name: "impact", startFrame: 294, endFrame: 351, focusX: 0.5, zoom: 1.0 },
   { name: "finale", startFrame: 352, endFrame: 423, focusX: 0.82, zoom: 1.0 },
@@ -140,7 +141,7 @@ export const SCENE_GRADE_LIST: SceneGrade[] = [
 ]
 
 export const MEDIA_CONFIG = {
-  version: "v6",
+  version: "v7",
 
   desktop: {
     basePath: "/frames-film",
@@ -148,6 +149,7 @@ export const MEDIA_CONFIG = {
     ext: ".webp",
     count: 424,
     versionedFolder: true,
+    folderVersion: "v6",
   },
   portrait: {
     basePath: "/frames-film-portrait",
@@ -155,6 +157,7 @@ export const MEDIA_CONFIG = {
     ext: ".webp",
     count: 424,
     versionedFolder: true,
+    folderVersion: "v7",
   },
   portraitLite: {
     basePath: "/frames-film-portrait-lite",
@@ -162,6 +165,7 @@ export const MEDIA_CONFIG = {
     ext: ".webp",
     count: 424,
     versionedFolder: true,
+    folderVersion: "v7",
   },
 
   audio: {

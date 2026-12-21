@@ -19,6 +19,8 @@ import { useSiteExperience } from "@/lib/factionContext"
 import CountdownTimer from "@/components/ui/CountdownTimer"
 import ScrambleText from "@/components/ui/ScrambleText"
 
+const HIDE_PILL_SECTION_IDS = ["factions", "events", "faq", "committee", "contact"] as const
+
 export default function SiteNav() {
   const {
     faction,
@@ -36,8 +38,8 @@ export default function SiteNav() {
 
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [pastHero, setPastHero] = useState(false)
-  const [inContact, setInContact] = useState(false)
+  const [pastIntroScroll, setPastIntroScroll] = useState(false)
+  const [inHiddenSection, setInHiddenSection] = useState(false)
   const [sheetLocked, setSheetLocked] = useState(false)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [audioOn, setAudioOn] = useState(false)
@@ -84,22 +86,42 @@ export default function SiteNav() {
     const onScroll = () => {
       const y = window.scrollY
       setScrolled(y > 48)
-      setPastHero(y > window.innerHeight * 0.78)
+      setPastIntroScroll(y > 140)
     }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
+  // Hide sticky mobile REGISTER pill in Factions, Poster Arc, FAQ, Credits & Final CTA
   useEffect(() => {
-    const el = document.getElementById("contact")
-    if (!el || typeof IntersectionObserver === "undefined") return
+    if (typeof IntersectionObserver === "undefined") return
+    const activeHidden = new Set<string>()
     const io = new IntersectionObserver(
-      ([entry]) => setInContact(entry.isIntersecting),
-      { threshold: 0.15 },
+      (entries) => {
+        for (const entry of entries) {
+          const id = entry.target.id
+          if (entry.isIntersecting) activeHidden.add(id)
+          else activeHidden.delete(id)
+        }
+        setInHiddenSection(activeHidden.size > 0)
+      },
+      { threshold: 0.06, rootMargin: "0px 0px -8% 0px" },
     )
-    io.observe(el)
-    return () => io.disconnect()
+
+    const observed: Element[] = []
+    for (const id of HIDE_PILL_SECTION_IDS) {
+      const el = document.getElementById(id)
+      if (el) {
+        io.observe(el)
+        observed.push(el)
+      }
+    }
+
+    return () => {
+      for (const el of observed) io.unobserve(el)
+      io.disconnect()
+    }
   }, [])
 
   useEffect(() => {
@@ -162,8 +184,8 @@ export default function SiteNav() {
 
   const lightActive = torchOn && !liteMode
   const showStickyMobileCta =
-    pastHero &&
-    !inContact &&
+    pastIntroScroll &&
+    !inHiddenSection &&
     !menuOpen &&
     !passModalOpen &&
     !registerSheetOpen &&
@@ -197,7 +219,6 @@ export default function SiteNav() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-5 md:gap-6">
-            {/* Desktop REGISTER button -> opens Registration Chooser Sheet */}
             <button
               type="button"
               onClick={() => {
@@ -299,28 +320,32 @@ export default function SiteNav() {
         />
       </header>
 
-      {/* Slim Sticky Mobile Bottom REGISTER Pill -> opens Registration Chooser Sheet */}
-      <div
-        className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-5 transition-all duration-300 md:hidden ${
-          showStickyMobileCta ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
-        }`}
-        style={{ paddingBottom: "max(0.85rem, env(safe-area-inset-bottom, 0.85rem))" }}
-      >
-        <button
-          type="button"
-          tabIndex={showStickyMobileCta ? 0 : -1}
-          onClick={() => {
-            spaceAudio.onUi("tick")
-            openRegisterSheet()
-          }}
-          className={`font-mono-hud inline-flex min-h-[44px] items-center gap-2 rounded-full border border-stellar/65 bg-[#050505]/92 px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-starlight shadow-[0_8px_28px_rgba(0,0,0,0.75)] ${
-            showStickyMobileCta ? "pointer-events-auto" : "pointer-events-none"
-          }`}
-        >
-          <span>Register</span>
-          <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
-        </button>
-      </div>
+      {/* Sticky Mobile REGISTER Pill — strictly cinematic sections + Manifest; unmounts cleanly when hidden */}
+      <AnimatePresence>
+        {showStickyMobileCta && (
+          <motion.div
+            key="mobile-register-pill"
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 20 }}
+            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-5 md:hidden"
+            style={{ paddingBottom: "max(0.85rem, env(safe-area-inset-bottom, 0.85rem))" }}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                spaceAudio.onUi("tick")
+                openRegisterSheet()
+              }}
+              className="font-mono-hud pointer-events-auto inline-flex min-h-[44px] items-center gap-2 rounded-full border border-stellar/70 bg-[#050505]/95 px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-starlight shadow-[0_8px_28px_rgba(0,0,0,0.85)]"
+            >
+              <span>Register</span>
+              <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Full-Screen Spaceship Bridge Console */}
       <AnimatePresence>
@@ -478,7 +503,7 @@ export default function SiteNav() {
                     <h2 className="font-cinema mt-2.5 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
                       {hoveredSector.name}
                     </h2>
-                    <p className="font-cinema mt-3 text-[15px] font-normal leading-relaxed text-starlight/85 md:text-[17px]">
+                    <p className="font-cinema mt-3 text-[16px] font-normal leading-relaxed text-starlight/85 md:text-[17px]">
                       {hoveredSector.summary}
                     </p>
 

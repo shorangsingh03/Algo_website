@@ -25,11 +25,11 @@ export default function ScheduleSection() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.25 }}
         transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 mx-auto w-full max-w-[1360px]"
+        className="relative z-10 mx-auto w-full min-w-0 max-w-[1360px]"
       >
         {showScheduleTable ? (
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-            <div className="local-text-scrim lg:col-span-5">
+            <div className="local-text-scrim min-w-0 lg:col-span-5">
               <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
                 V · Launch Manifest
               </span>
@@ -65,7 +65,7 @@ export default function ScheduleSection() {
               </dl>
             </div>
 
-            <div className="local-text-scrim lg:col-span-7">
+            <div className="local-text-scrim min-w-0 lg:col-span-7">
               <div className="font-mono-hud flex items-center justify-between gap-4 border-b border-starlight/25 pb-3 text-xs uppercase tracking-[0.2em] text-starlight/80">
                 <span className="flex-1">Event</span>
                 {hasRealSlot && <span className="text-right">Slot</span>}
@@ -83,7 +83,7 @@ export default function ScheduleSection() {
                       <span className="font-mono-hud mr-3 text-xs text-starlight/65">
                         0{idx + 1}
                       </span>
-                      <span className="cinema-legible text-[15px] font-medium text-starlight md:text-[17px]">
+                      <span className="cinema-legible text-[16px] font-medium text-starlight md:text-[17px]">
                         {ev.name}
                       </span>
                     </span>
@@ -105,8 +105,7 @@ export default function ScheduleSection() {
             </div>
           </div>
         ) : (
-          /* Balanced, Monumental Manifest while slots are TBA — zero dead whitespace */
-          <div className="local-text-scrim mx-auto max-w-5xl">
+          <div className="local-text-scrim mx-auto w-full min-w-0 max-w-5xl">
             <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
               V · Launch Manifest
             </span>
@@ -115,10 +114,9 @@ export default function ScheduleSection() {
               One launch <strong className="font-bold text-white">window</strong>.
             </h2>
 
-            {/* Large Date, Time & Campus Venue Row */}
-            <dl className="mt-10 grid grid-cols-1 gap-8 border-y border-starlight/25 py-8 md:grid-cols-3">
-              <div>
-                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+            <dl className="mt-9 grid grid-cols-1 gap-7 border-y border-starlight/25 py-8 md:mt-10 md:grid-cols-3 md:gap-8">
+              <div className="min-w-0">
+                <dt className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-starlight/80 md:text-xs">
                   Launch Date
                 </dt>
                 <dd className="font-cinema cinema-legible mt-2 text-2xl font-semibold text-white md:text-3xl">
@@ -126,8 +124,8 @@ export default function ScheduleSection() {
                 </dd>
               </div>
 
-              <div>
-                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+              <div className="min-w-0">
+                <dt className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-starlight/80 md:text-xs">
                   Reporting Time
                 </dt>
                 <dd className="font-cinema cinema-legible mt-2 text-2xl font-semibold text-white md:text-3xl">
@@ -135,26 +133,25 @@ export default function ScheduleSection() {
                 </dd>
               </div>
 
-              <div>
-                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+              <div className="min-w-0">
+                <dt className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-starlight/80 md:text-xs">
                   Campus Venue
                 </dt>
                 <dd className="font-cinema cinema-legible mt-2 text-xl font-semibold leading-snug text-white md:text-2xl">
                   {FESTIVAL.organisation}
-                  <span className="mt-1 block text-[15px] font-normal text-starlight/85 md:text-[17px]">
+                  <span className="mt-1 block text-[16px] font-normal text-starlight/85 md:text-[17px]">
                     {FESTIVAL.campusAddress}
                   </span>
                 </dd>
               </div>
             </dl>
 
-            {/* Schedule Drops Soon + Instagram CTA */}
             <div className="mt-8 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-              <div>
+              <div className="min-w-0">
                 <p className="font-cinema cinema-legible text-xl font-medium text-starlight md:text-2xl">
                   Schedule drops soon.
                 </p>
-                <p className="cinema-legible mt-1.5 max-w-[48ch] text-[15px] text-starlight/85 md:text-[17px]">
+                <p className="cinema-legible mt-1.5 max-w-[48ch] text-[16px] text-starlight/85 md:text-[17px]">
                   Round-wise slots and campus room allocations publish first on the Technical Council feed.
                 </p>
               </div>
