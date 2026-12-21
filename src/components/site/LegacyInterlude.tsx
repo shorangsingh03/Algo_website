@@ -49,6 +49,25 @@ export default function LegacyInterlude({
   const mSubRef = useRef<HTMLDivElement>(null)
   const mCrawlRefs = useRef<Array<HTMLDivElement | null>>([null, null, null])
 
+  const sectionRef = useRef<HTMLElement>(null)
+  const inViewRef = useRef(true)
+  const applyFrameRef = useRef<(frame: number) => void>(() => {})
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries[0]?.isIntersecting ?? true
+        inViewRef.current = visible
+        if (visible) applyFrameRef.current(getLatestFrameTelemetry().displayedFrame)
+      },
+      { rootMargin: "25% 0px 25% 0px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth <= 820)
     window.addEventListener("resize", onResize, { passive: true })
@@ -65,14 +84,31 @@ export default function LegacyInterlude({
       (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false))
 
   useEffect(() => {
-    const apply = (displayedFrame: number) => {
-      const legacyBeat = getBeatById("legacy")
-      const start = legacyBeat ? legacyBeat.startFrame : 142
-      const end = legacyBeat ? legacyBeat.endFrame : 176
-      const uiIn = legacyBeat ? legacyBeat.uiIn : 150
-      const uiOut = legacyBeat ? legacyBeat.uiOut : 173
+    const legacyBeat = getBeatById("legacy")
+    const start = legacyBeat ? legacyBeat.startFrame : 142
+    const end = legacyBeat ? legacyBeat.endFrame : 176
+    const uiIn = legacyBeat ? legacyBeat.uiIn : 150
+    const uiOut = legacyBeat ? legacyBeat.uiOut : 173
+    const deskWins: Array<[number, number, number, number]> = [
+      [0.34, 0.4, 0.5, 0.56],
+      [0.56, 0.62, 0.72, 0.78],
+      [0.78, 0.83, 0.91, 0.98],
+    ]
+    const mobWins: Array<[number, number, number, number]> = [
+      [0.68, 0.71, 0.76, 0.78],
+      [0.78, 0.81, 0.86, 0.88],
+      [0.88, 0.91, 0.96, 0.99],
+    ]
 
-      const tCard = (displayedFrame - uiIn) / Math.max(1, uiOut - uiIn)
+    const setOpacity = (el: HTMLElement | null, value: number) => {
+      if (!el) return
+      const s = value.toFixed(3)
+      if (el.style.opacity !== s) el.style.opacity = s
+    }
+
+    let lastApplied = Number.NaN
+
+    const apply = (displayedFrame: number) => {
       const inBeat = displayedFrame >= start && displayedFrame <= end + 1
 
       if (inBeat && displayedFrame >= (isMobile ? start + 4 : uiIn) && !enteredRef.current) {
@@ -84,31 +120,32 @@ export default function LegacyInterlude({
         onLegacy?.()
       }
 
+      // Offscreen sections don't need per-frame style writes; IO re-applies on entry.
+      if (!inViewRef.current || displayedFrame === lastApplied) return
+      lastApplied = displayedFrame
+
+      const tCard = (displayedFrame - uiIn) / Math.max(1, uiOut - uiIn)
+
       if (!isMobile) {
         // DESKTOP (>820px) — 100% UNCHANGED from Part 2
         const headerOp = windowAlpha(tCard, 0, 0.1, 0.88, 1)
         const headerY = (1 - headerOp) * (tCard < 0.5 ? 14 : -10)
         if (deskHeaderRef.current) {
-          deskHeaderRef.current.style.opacity = headerOp.toFixed(3)
-          deskHeaderRef.current.style.transform = `translate3d(0, ${headerY.toFixed(1)}px, 0)`
+          setOpacity(deskHeaderRef.current, headerOp)
+          const tf = `translate3d(0, ${headerY.toFixed(1)}px, 0)`
+          if (deskHeaderRef.current.style.transform !== tf) {
+            deskHeaderRef.current.style.transform = tf
+          }
         }
 
         const subOp = reduceMotion
           ? headerOp
           : windowAlpha(tCard, 0.04, 0.12, 0.28, 0.34)
-        if (deskSubRef.current) {
-          deskSubRef.current.style.opacity = subOp.toFixed(3)
-        }
+        setOpacity(deskSubRef.current, subOp)
 
         if (!reduceMotion) {
-          const wins: Array<[number, number, number, number]> = [
-            [0.34, 0.4, 0.5, 0.56],
-            [0.56, 0.62, 0.72, 0.78],
-            [0.78, 0.83, 0.91, 0.98],
-          ]
           for (let i = 0; i < 3; i++) {
-            const el = deskCrawlRefs.current[i]
-            if (el) el.style.opacity = windowAlpha(tCard, ...wins[i]).toFixed(3)
+            setOpacity(deskCrawlRefs.current[i], windowAlpha(tCard, ...deskWins[i]))
           }
         }
       } else {
@@ -116,46 +153,49 @@ export default function LegacyInterlude({
         // Non-overlapping windows: Tag -> Title -> Era -> Sub-line -> Crawl 1 -> Crawl 2 -> Crawl 3
         const tMob = (displayedFrame - start) / Math.max(1, end - start)
 
-        if (mTagRef.current) {
-          mTagRef.current.style.opacity = windowAlpha(tMob, 0.04, 0.08, 0.14, 0.18).toFixed(3)
-        }
+        setOpacity(mTagRef.current, windowAlpha(tMob, 0.04, 0.08, 0.14, 0.18))
+
         if (mTitleRef.current) {
           const op = windowAlpha(tMob, 0.18, 0.22, 0.38, 0.42)
-          mTitleRef.current.style.opacity = op.toFixed(3)
-          mTitleRef.current.style.transform = `scale(${(0.97 + op * 0.03).toFixed(4)})`
+          setOpacity(mTitleRef.current, op)
+          const tf = `scale(${(0.97 + op * 0.03).toFixed(4)})`
+          if (mTitleRef.current.style.transform !== tf) {
+            mTitleRef.current.style.transform = tf
+          }
         }
-        if (mEraRef.current) {
-          mEraRef.current.style.opacity = windowAlpha(tMob, 0.42, 0.45, 0.51, 0.54).toFixed(3)
-        }
-        if (mSubRef.current) {
-          mSubRef.current.style.opacity = windowAlpha(
+
+        setOpacity(mEraRef.current, windowAlpha(tMob, 0.42, 0.45, 0.51, 0.54))
+        setOpacity(
+          mSubRef.current,
+          windowAlpha(
             tMob,
             0.54,
             0.58,
             reduceMotion ? 0.9 : 0.65,
             reduceMotion ? 0.96 : 0.68,
-          ).toFixed(3)
-        }
+          ),
+        )
+
         if (!reduceMotion) {
-          const mWins: Array<[number, number, number, number]> = [
-            [0.68, 0.71, 0.76, 0.78],
-            [0.78, 0.81, 0.86, 0.88],
-            [0.88, 0.91, 0.96, 0.99],
-          ]
           for (let i = 0; i < 3; i++) {
-            const el = mCrawlRefs.current[i]
-            if (el) el.style.opacity = windowAlpha(tMob, ...mWins[i]).toFixed(3)
+            setOpacity(mCrawlRefs.current[i], windowAlpha(tMob, ...mobWins[i]))
           }
         }
       }
     }
 
+    applyFrameRef.current = apply
     apply(getLatestFrameTelemetry().displayedFrame)
-    return subscribeFrameTelemetry(({ displayedFrame }) => apply(displayedFrame))
+    const unsub = subscribeFrameTelemetry(({ displayedFrame }) => apply(displayedFrame))
+    return () => {
+      applyFrameRef.current = () => {}
+      unsub()
+    }
   }, [isMobile, reduceMotion, onLegacy])
 
   return (
     <section
+      ref={sectionRef}
       id={id}
       data-frame-start={frameStart}
       data-frame-end={frameEnd}

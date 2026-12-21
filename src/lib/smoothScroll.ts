@@ -15,23 +15,15 @@ export function useDesktopSmoothScroll(enabled: boolean) {
     if (isTouch || reduceMotion) return
 
     const lenis = new Lenis({
-      duration: 1.15,
+      duration: 0.9,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       smoothWheel: true,
-      wheelMultiplier: 0.92,
+      wheelMultiplier: 1,
+      // Lenis only schedules rAF while an animation is running — zero idle wakeups.
+      autoRaf: true,
     })
 
-    let rafId = 0
-    const raf = (time: number) => {
-      if (!document.hidden) {
-        lenis.raf(time)
-      }
-      rafId = requestAnimationFrame(raf)
-    }
-    rafId = requestAnimationFrame(raf)
-
     return () => {
-      cancelAnimationFrame(rafId)
       lenis.destroy()
     }
   }, [enabled])

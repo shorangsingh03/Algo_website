@@ -363,24 +363,24 @@ body {
 }
 
 .torch-specular-glow {
+  /* Normal alpha compositing (no full-screen mix-blend-mode pass) — GPU-friendly */
   background: radial-gradient(
     circle 210px at var(--mx) var(--my),
-    rgba(var(--torch-rgb), 0.16) 0%,
-    rgba(var(--torch-rgb), 0.05) 45%,
+    rgba(var(--torch-rgb), 0.085) 0%,
+    rgba(var(--torch-rgb), 0.03) 45%,
     rgba(var(--torch-rgb), 0) 100%
   );
-  mix-blend-mode: soft-light;
 }
 
 .beat-warm-glow {
+  /* Normal alpha compositing (no full-screen mix-blend-mode pass) — GPU-friendly */
   background: radial-gradient(
     ellipse closest-side at 50% 48%,
     rgba(var(--torch-rgb), 0.7) 0%,
     rgba(var(--accent-rgb), 0.22) 55%,
     rgba(0, 0, 0, 0) 100%
   );
-  mix-blend-mode: soft-light;
-  opacity: calc(var(--beat, 0) * 0.1);
+  opacity: calc(var(--beat, 0) * 0.085);
 }
 
 .film-grain {

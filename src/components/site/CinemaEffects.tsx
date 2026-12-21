@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react"
+import { lazy, Suspense, useEffect, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import type { BeatFlashKind } from "@/config/beats"
 import { subscribeBeatEvents, subscribeFrameTelemetry } from "@/lib/frames"
@@ -32,6 +32,8 @@ export default function CinemaEffects({ ignited = true }: { ignited?: boolean })
   const { liteMode, torchOn } = useSiteExperience()
   const [letterbox, setLetterbox] = useState(false)
   const [seamFlare, setSeamFlare] = useState(false)
+  const letterboxRef = useRef(false)
+  const seamFlareRef = useRef(false)
   const [activeFlash, setActiveFlash] = useState<ActiveFlash | null>(null)
   const [impactPulseId, setImpactPulseId] = useState(0)
   const [isFinePointer, setIsFinePointer] = useState<boolean>(() => checkFinePointer())
@@ -63,8 +65,14 @@ export default function CinemaEffects({ ignited = true }: { ignited?: boolean })
 
   useEffect(() => {
     return subscribeFrameTelemetry(({ isLetterbox, nearSeam }) => {
-      setLetterbox(isLetterbox)
-      setSeamFlare(nearSeam)
+      if (isLetterbox !== letterboxRef.current) {
+        letterboxRef.current = isLetterbox
+        setLetterbox(isLetterbox)
+      }
+      if (nearSeam !== seamFlareRef.current) {
+        seamFlareRef.current = nearSeam
+        setSeamFlare(nearSeam)
+      }
     })
   }, [])
 
@@ -97,34 +105,59 @@ export default function CinemaEffects({ ignited = true }: { ignited?: boolean })
   useEffect(() => {
     if (liteMode || !torchOn || !isFinePointer) return
 
+    const root = document.documentElement
     let targetX = window.innerWidth * 0.52
     let targetY = window.innerHeight * 0.48
     let curX = targetX
     let curY = targetY
     let rafId = 0
 
+    const write = () => {
+      root.style.setProperty("--mx", `${curX.toFixed(1)}px`)
+      root.style.setProperty("--my", `${curY.toFixed(1)}px`)
+    }
+
+    const tick = () => {
+      if (document.hidden) {
+        rafId = 0
+        return
+      }
+      curX += (targetX - curX) * 0.18
+      curY += (targetY - curY) * 0.18
+      const dx = targetX - curX
+      const dy = targetY - curY
+      if (Math.abs(dx) < 0.2 && Math.abs(dy) < 0.2) {
+        curX = targetX
+        curY = targetY
+      }
+      write()
+      // Sleep once the light settles so idle pages pay zero rAF / style cost.
+      if (Math.abs(targetX - curX) < 0.2 && Math.abs(targetY - curY) < 0.2) {
+        rafId = 0
+      } else {
+        rafId = requestAnimationFrame(tick)
+      }
+    }
+
+    const wake = () => {
+      if (!rafId && !document.hidden) rafId = requestAnimationFrame(tick)
+    }
+
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" && e.pointerType !== "pen") return
       targetX = e.clientX
       targetY = e.clientY
+      wake()
     }
 
-    const tick = () => {
-      if (!document.hidden) {
-        curX += (targetX - curX) * 0.18
-        curY += (targetY - curY) * 0.18
-        document.documentElement.style.setProperty("--mx", `${curX.toFixed(1)}px`)
-        document.documentElement.style.setProperty("--my", `${curY.toFixed(1)}px`)
-      }
-      rafId = requestAnimationFrame(tick)
-    }
-
+    write()
     window.addEventListener("pointermove", onMove, { passive: true })
-    rafId = requestAnimationFrame(tick)
+    document.addEventListener("visibilitychange", wake)
 
     return () => {
       cancelAnimationFrame(rafId)
       window.removeEventListener("pointermove", onMove)
+      document.removeEventListener("visibilitychange", wake)
     }
   }, [liteMode, torchOn, isFinePointer])
 
@@ -156,7 +189,7 @@ export default function CinemaEffects({ ignited = true }: { ignited?: boolean })
       {!liteMode && (
         <div
           aria-hidden="true"
-          className="film-grain pointer-events-none fixed inset-0 z-[4] opacity-[0.024] mix-blend-overlay"
+          className="film-grain pointer-events-none fixed inset-0 z-[4] opacity-[0.022]"
         />
       )}
 

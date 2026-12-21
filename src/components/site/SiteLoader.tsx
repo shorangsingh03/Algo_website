@@ -1,13 +1,12 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties } from "react"
-import { MEDIA_CONFIG } from "@/config/media"
 import { activeSet, frameUrl } from "@/lib/frames"
 import { spaceAudio } from "@/lib/audio"
 import { useSiteExperience } from "@/lib/factionContext"
 
 const CONCURRENCY = 6
 const SAFETY_MS = 8000
-const READY_AFTER_DESKTOP = MEDIA_CONFIG.preloadCount
-const READY_AFTER_MOBILE = 24
+const READY_AFTER_DESKTOP = 40
+const READY_AFTER_MOBILE = 16
 const INTRO_SEEN_KEY = "algorhythm_intro_seen_v1"
 
 function detectTouch(): boolean {
@@ -85,7 +84,6 @@ export default function SiteLoader({
       markedReady = true
       setProgress(1)
       setReady(true)
-      void spaceAudio.preloadFirstCue()
     }
 
     const pumpPriority = () => {
@@ -124,6 +122,12 @@ export default function SiteLoader({
 
   const revealTotalMs = isReturning ? 1400 : 2800
   const speedScale = isReturning ? 0.5 : 1
+
+  const warmSound = () => {
+    onWarmExperience?.()
+    // Only preload the first music cue when the user shows intent to enter WITH sound.
+    void spaceAudio.preloadFirstCue()
+  }
 
   const triggerReveal = (withAudio: boolean) => {
     if (phase !== "loading") return
@@ -236,9 +240,9 @@ export default function SiteLoader({
           <button
             type="button"
             disabled={!ready}
-            onPointerEnter={onWarmExperience}
-            onFocus={onWarmExperience}
-            onTouchStart={onWarmExperience}
+            onPointerEnter={warmSound}
+            onFocus={warmSound}
+            onTouchStart={warmSound}
             onClick={() => triggerReveal(true)}
             aria-label="Enter ALGORHYTHM with sound"
             className={`sl-btn${ready && !igniting ? " is-ready" : ""}`}

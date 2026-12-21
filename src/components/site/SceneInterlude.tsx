@@ -39,26 +39,55 @@ export default function SceneInterlude({
   desktopPosition = "center",
 }: SceneInterludeProps) {
   const textRef = useRef<HTMLDivElement>(null)
+  const sectionRef = useRef<HTMLElement>(null)
+  const inViewRef = useRef(true)
+  const applyFrameRef = useRef<(frame: number) => void>(() => {})
+
+  useEffect(() => {
+    const el = sectionRef.current
+    if (!el || typeof IntersectionObserver === "undefined") return
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries[0]?.isIntersecting ?? true
+        inViewRef.current = visible
+        if (visible) applyFrameRef.current(getLatestFrameTelemetry().displayedFrame)
+      },
+      { rootMargin: "25% 0px 25% 0px" },
+    )
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
 
   useEffect(() => {
     const el = textRef.current
     if (!el || !statement) return
 
+    const beat = beatId ? getBeatById(beatId) : undefined
+    const uiIn = beat ? beat.uiIn : frameStart + (frameEnd - frameStart) * 0.1
+    const uiOut = beat ? beat.uiOut : frameEnd - (frameEnd - frameStart) * 0.18
+    let lastApplied = Number.NaN
+
     const applyForFrame = (displayedFrame: number) => {
-      const beat = beatId ? getBeatById(beatId) : undefined
-      const uiIn = beat ? beat.uiIn : frameStart + (frameEnd - frameStart) * 0.1
-      const uiOut = beat ? beat.uiOut : frameEnd - (frameEnd - frameStart) * 0.18
+      // Offscreen interludes don't need per-frame style writes; IO re-applies on entry.
+      if (!inViewRef.current || displayedFrame === lastApplied) return
+      lastApplied = displayedFrame
 
       const { opacity, t } = envelope(displayedFrame, uiIn, uiOut)
       const y = (1 - opacity) * (t < 0.5 ? 16 : -12)
       const scale = 0.985 + t * 0.03
-
-      el.style.opacity = opacity.toFixed(3)
-      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
+      const opStr = opacity.toFixed(3)
+      if (el.style.opacity !== opStr) el.style.opacity = opStr
+      const tf = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
+      if (el.style.transform !== tf) el.style.transform = tf
     }
 
+    applyFrameRef.current = applyForFrame
     applyForFrame(getLatestFrameTelemetry().displayedFrame)
-    return subscribeFrameTelemetry(({ displayedFrame }) => applyForFrame(displayedFrame))
+    const unsub = subscribeFrameTelemetry(({ displayedFrame }) => applyForFrame(displayedFrame))
+    return () => {
+      applyFrameRef.current = () => {}
+      unsub()
+    }
   }, [beatId, frameStart, frameEnd, statement])
 
   const mobileClasses =
@@ -73,6 +102,7 @@ export default function SceneInterlude({
 
   return (
     <section
+      ref={sectionRef}
       id={id}
       data-frame-start={frameStart}
       data-frame-end={frameEnd}

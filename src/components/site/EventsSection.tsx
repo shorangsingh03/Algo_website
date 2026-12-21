@@ -36,6 +36,15 @@ export default function EventsSection() {
   const mobileCardRefs = useRef<Array<HTMLButtonElement | null>>([])
   const dragStartRef = useRef<{ x: number; moved: boolean } | null>(null)
   const dossierSwipeStartY = useRef<number | null>(null)
+  const hasInteractedRef = useRef(false)
+  const activeIdxRef = useRef(0)
+
+  useEffect(() => {
+    hasInteractedRef.current = hasInteracted
+  }, [hasInteracted])
+  useEffect(() => {
+    activeIdxRef.current = activeIdx
+  }, [activeIdx])
 
   const count = EVENTS.length
   const active = EVENTS[activeIdx]
@@ -139,14 +148,18 @@ export default function EventsSection() {
           bestIdx = i
         }
       }
-      setActiveIdx((prev) => {
-        if (prev !== bestIdx) spaceAudio.onUi("swish")
-        return bestIdx
-      })
+      if (activeIdxRef.current !== bestIdx) {
+        activeIdxRef.current = bestIdx
+        spaceAudio.onUi("swish")
+        setActiveIdx(bestIdx)
+      }
     }
 
     const onScroll = () => {
-      setHasInteracted(true)
+      if (!hasInteractedRef.current) {
+        hasInteractedRef.current = true
+        setHasInteracted(true)
+      }
       if (!raf) raf = requestAnimationFrame(detectCenter)
     }
 
