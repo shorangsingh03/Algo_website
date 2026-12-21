@@ -8,7 +8,13 @@ import {
   type SceneKey,
   type SceneRange,
 } from "@/config/media"
-import { getBeatForFrame, type BeatFlashKind } from "@/config/beats"
+import {
+  BEAT_LIMITER_MODE,
+  getBeatForFrame,
+  getSectionIdForFrame,
+  type BeatFlashKind,
+  type BeatLimiterMode,
+} from "@/config/beats"
 
 export type FrameSet = {
   id: "landscape" | "portrait" | "portrait-lite"
@@ -57,12 +63,18 @@ export { SCENE_GRADES, STORY_SECTORS }
 export type { SceneGrade, SceneKey }
 export type StorySector = SceneRange
 
-export type LimiterState = "FREE" | "RATE_CAPPED" | "DWELL_HOLD" | "SKIPPED"
+export type LimiterState = "FREE" | "RATE_CAPPED" | "DWELL_HOLD" | "LAG_CLAMPED" | "SKIPPED"
 
 export interface FrameTelemetry {
   frame: number
   displayedFrame: number
   targetFrame: number
+  lagFrames: number
+  lagSeconds: number
+  activeSectionId: string
+  footageSectionId: string
+  outOfSync: boolean
+  outOfSyncDurationMs: number
   progress: number
   velocity: number
   isLetterbox: boolean
@@ -76,6 +88,7 @@ export interface FrameTelemetry {
   beatElapsedMs: number
   beatMinDwellMs: number
   beatMaxFps: number
+  limiterMode: BeatLimiterMode
   limiterState: LimiterState
 }
 
@@ -93,6 +106,12 @@ let lastTelemetry: FrameTelemetry = {
   frame: 0,
   displayedFrame: 0,
   targetFrame: 0,
+  lagFrames: 0,
+  lagSeconds: 0,
+  activeSectionId: "top",
+  footageSectionId: "top",
+  outOfSync: false,
+  outOfSyncDurationMs: 0,
   progress: 0,
   velocity: 0,
   isLetterbox: false,
@@ -106,6 +125,7 @@ let lastTelemetry: FrameTelemetry = {
   beatElapsedMs: 0,
   beatMinDwellMs: 0,
   beatMaxFps: 36,
+  limiterMode: BEAT_LIMITER_MODE,
   limiterState: "FREE",
 }
 
@@ -150,7 +170,7 @@ export function getFocusXForFrame(frameIndex: number): number {
   return stop.focusX
 }
 
-export { getBeatForFrame }
+export { getBeatForFrame, getSectionIdForFrame }
 
 export const frameUrl = (set: FrameSet, index: number) =>
   `${set.base}${String(index + 1).padStart(3, "0")}${set.ext}`

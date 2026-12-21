@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide-react"
 import { EVENTS, FACTION_META, type FestivalEvent } from "@/content/algorhythm"
+import { RUNWAY_HEIGHTS } from "@/config/beats"
+import { useFilmReady } from "@/lib/useFilmReady"
 import { spaceAudio } from "@/lib/audio"
 import { useSiteExperience } from "@/lib/factionContext"
 
@@ -22,6 +24,7 @@ type ViewMode = "cylinder" | "constellation"
 
 export default function EventsSection() {
   const { openPassModal, liteMode } = useSiteExperience()
+  const filmReadyRef = useFilmReady<HTMLDivElement>(252, 294)
   const [mode, setMode] = useState<ViewMode>("cylinder")
   const [activeIdx, setActiveIdx] = useState(0)
   const [dossier, setDossier] = useState<FestivalEvent | null>(null)
@@ -190,7 +193,7 @@ export default function EventsSection() {
     }
   }, [dossier])
 
-  // Desktop 3D cylinder geometry (100% unchanged from Part 1)
+  // Desktop 3D cylinder geometry (100% unchanged)
   const posterH = Math.max(320, Math.min(stageBox.h * 0.96, 560))
   const posterW = Math.min(posterH * 0.78, stageBox.w * 0.36)
   const radius = Math.max(stageBox.w * 0.44, posterW * 2.05)
@@ -217,95 +220,227 @@ export default function EventsSection() {
       id="events"
       data-frame-start="252"
       data-frame-end="294"
-      className="cv-section mobile-poster-section relative flex min-h-[100dvh] flex-col justify-start overflow-x-clip px-5 pb-12 pt-24 sm:px-10 md:justify-center lg:px-14"
+      className="cv-section relative min-h-[100dvh] overflow-x-clip md:min-h-[var(--runway-h)]"
+      style={{ ["--runway-h" as string]: RUNWAY_HEIGHTS.poster_arc }}
     >
-      <div className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1440px] flex-col">
-        {/* Compact Header Bar */}
-        <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/[0.18] pb-2.5 md:gap-3 md:pb-3.5">
-          <div>
-            <span className="font-mono-hud text-[11px] uppercase tracking-[0.24em] text-stellar md:text-xs md:tracking-[0.3em]">
-              IV · Observation Deck
-            </span>
-            <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-extralight tracking-[-0.02em] text-starlight/90 md:mt-1.5 md:text-[30px] md:leading-[1.15]">
-              The <strong className="font-bold text-white">Poster</strong> Arc.
-            </h2>
+      <div className="mobile-poster-section flex min-h-[100dvh] w-full flex-col justify-start px-5 pb-12 pt-24 sm:px-10 md:sticky md:top-0 md:justify-center lg:px-14">
+        <div
+          ref={filmReadyRef}
+          className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1440px] flex-col will-change-[transform,opacity]"
+        >
+          {/* Compact Header Bar */}
+          <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/[0.18] pb-2.5 md:gap-3 md:pb-3.5">
+            <div>
+              <span className="font-mono-hud text-[11px] uppercase tracking-[0.24em] text-stellar md:text-xs md:tracking-[0.3em]">
+                IV · Observation Deck
+              </span>
+              <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-extralight tracking-[-0.02em] text-starlight/90 md:mt-1.5 md:text-[30px] md:leading-[1.15]">
+                The <strong className="font-bold text-white">Poster</strong> Arc.
+              </h2>
+            </div>
+
+            <div className="font-mono-hud flex items-center gap-4 text-[11px] uppercase tracking-[0.16em] md:gap-6 md:text-xs md:tracking-[0.2em]">
+              <button
+                type="button"
+                onClick={() => {
+                  setHasInteracted(true)
+                  setMode("cylinder")
+                  spaceAudio.onUi("tick")
+                }}
+                className={`min-h-[44px] border-b pb-1 transition ${
+                  mode === "cylinder"
+                    ? "border-stellar text-starlight"
+                    : "border-transparent text-starlight/75 hover:text-starlight"
+                }`}
+              >
+                Poster Arc
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setHasInteracted(true)
+                  setMode("constellation")
+                  spaceAudio.onUi("tick")
+                }}
+                className={`inline-flex min-h-[44px] items-center gap-1.5 border-b pb-1 transition ${
+                  mode === "constellation"
+                    ? "border-stellar text-starlight"
+                    : "border-transparent text-starlight/75 hover:text-starlight"
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5 text-stellar" />
+                Constellations
+              </button>
+            </div>
           </div>
 
-          <div className="font-mono-hud flex items-center gap-4 text-[11px] uppercase tracking-[0.16em] md:gap-6 md:text-xs md:tracking-[0.2em]">
-            <button
-              type="button"
-              onClick={() => {
-                setHasInteracted(true)
-                setMode("cylinder")
-                spaceAudio.onUi("tick")
-              }}
-              className={`min-h-[44px] border-b pb-1 transition ${
-                mode === "cylinder"
-                  ? "border-stellar text-starlight"
-                  : "border-transparent text-starlight/75 hover:text-starlight"
-              }`}
-            >
-              Poster Arc
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setHasInteracted(true)
-                setMode("constellation")
-                spaceAudio.onUi("tick")
-              }}
-              className={`inline-flex min-h-[44px] items-center gap-1.5 border-b pb-1 transition ${
-                mode === "constellation"
-                  ? "border-stellar text-starlight"
-                  : "border-transparent text-starlight/75 hover:text-starlight"
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-stellar" />
-              Constellations
-            </button>
-          </div>
-        </div>
+          {mode === "cylinder" ? (
+            isMobile ? (
+              /* ================= MOBILE POSTER ARC (<= 820px — UNCHANGED) ================= */
+              <div className="mt-3 flex w-full min-w-0 flex-col items-center">
+                <div className="relative -mx-5 w-screen overflow-hidden">
+                  <div
+                    ref={mobileTrackRef}
+                    role="region"
+                    aria-roledescription="carousel"
+                    aria-label="ALGORHYTHM 2027 Mission Posters"
+                    className="no-scrollbar flex snap-x snap-mandatory items-center gap-[1.5vw] overflow-x-auto px-[17vw] py-1.5"
+                    style={{ scrollSnapType: "x mandatory" }}
+                  >
+                    {EVENTS.map((ev, idx) => {
+                      const isLit = idx === activeIdx
+                      return (
+                        <button
+                          key={ev.id}
+                          ref={(el) => {
+                            mobileCardRefs.current[idx] = el
+                          }}
+                          type="button"
+                          onClick={() => {
+                            if (isLit) {
+                              spaceAudio.onUi("tick")
+                              setDossier(ev)
+                            } else {
+                              setActiveIdx(idx)
+                              scrollMobileTo(idx)
+                            }
+                          }}
+                          aria-label={isLit ? `Open ${ev.name} dossier` : `Center ${ev.name}`}
+                          style={{
+                            transform: isLit ? "scale(1)" : "scale(0.82)",
+                          }}
+                          className={`relative aspect-[3/4] h-[min(46svh,88vw)] max-h-[46svh] w-[66vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
+                            isLit
+                              ? "ring-1 ring-[#E8B35A] shadow-[0_18px_46px_rgba(0,0,0,0.88)]"
+                              : "ring-1 ring-starlight/[0.18]"
+                          }`}
+                        >
+                          <img
+                            src={isLit ? ev.poster : ev.posterSmall}
+                            alt={ev.posterAlt}
+                            width={640}
+                            height={800}
+                            loading="lazy"
+                            decoding="async"
+                            className={`h-full w-full object-cover transition-opacity duration-300 ${
+                              isLit ? "opacity-100" : "opacity-45"
+                            }`}
+                          />
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
 
-        {mode === "cylinder" ? (
-          isMobile ? (
-            /* ================= MOBILE POSTER ARC (<= 820px): max 46svh x 66vw, ~10vw peeking neighbors, clean bottom fit ================= */
-            <div className="mt-3 flex w-full min-w-0 flex-col items-center">
-              <div className="relative -mx-5 w-screen overflow-hidden">
-                {/* 66vw centered poster + px-[17vw] + gap-[1.5vw] -> neighbors peek ~10vw at scale 0.82 & opacity 0.45 */}
+                <div className="local-text-scrim mt-3 flex w-full min-w-0 flex-col items-center pb-3 text-center">
+                  <div className="font-mono-hud flex items-center gap-3 text-[11px] uppercase tracking-[0.2em]">
+                    <span className="text-starlight/85">
+                      {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+                    </span>
+                    <span className="text-starlight/35">·</span>
+                    <span style={{ color: faction.hex }}>{faction.name}</span>
+                  </div>
+
+                  <h3 className="font-cinema cinema-legible mt-1 text-xl font-semibold text-starlight">
+                    {active.name}
+                  </h3>
+
+                  <div className="mt-3 grid w-full max-w-sm grid-cols-2 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        spaceAudio.onUi("tick")
+                        setDossier(active)
+                      }}
+                      className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-starlight/40 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition active:scale-[0.98]"
+                    >
+                      <span>Open Dossier</span>
+                    </button>
+
+                    <a
+                      href={active.formUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => spaceAudio.onUi("tick")}
+                      className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#050505] transition active:scale-[0.98]"
+                    >
+                      <span>Register</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              /* ================= DESKTOP 3D CYLINDER ARC (> 820px — UNCHANGED) ================= */
+              <div className="mt-5 flex flex-col items-center">
                 <div
-                  ref={mobileTrackRef}
+                  ref={stageRef}
                   role="region"
                   aria-roledescription="carousel"
-                  aria-label="ALGORHYTHM 2027 Mission Posters"
-                  className="no-scrollbar flex snap-x snap-mandatory items-center gap-[1.5vw] overflow-x-auto px-[17vw] py-1.5"
-                  style={{ scrollSnapType: "x mandatory" }}
+                  aria-label="ALGORHYTHM 2027 Mission Poster Cylinder"
+                  onPointerDown={(e) => {
+                    setHasInteracted(true)
+                    dragStartRef.current = { x: e.clientX, moved: false }
+                  }}
+                  onPointerMove={(e) => {
+                    if (!dragStartRef.current) return
+                    const dx = e.clientX - dragStartRef.current.x
+                    if (Math.abs(dx) > 40) {
+                      dragStartRef.current = { x: e.clientX, moved: true }
+                      rotateBy(dx < 0 ? 1 : -1, true)
+                    }
+                  }}
+                  onPointerUp={() => {
+                    window.setTimeout(() => {
+                      dragStartRef.current = null
+                    }, 40)
+                  }}
+                  onPointerCancel={() => {
+                    dragStartRef.current = null
+                  }}
+                  style={{ perspective: "1450px", touchAction: "pan-y" }}
+                  className="relative flex h-[min(58vh,560px)] min-h-[340px] w-full select-none items-center justify-center overflow-hidden"
                 >
                   {EVENTS.map((ev, idx) => {
-                    const isLit = idx === activeIdx
+                    const offset = signedOffset(idx)
+                    const abs = Math.abs(offset)
+                    const isLit = offset === 0
+                    const visible = abs <= 2
+                    const angle = offset * stepDeg
+                    const rad = (angle * Math.PI) / 180
+                    const tx = Math.sin(rad) * radius
+                    const tz = (Math.cos(rad) - 1) * radius
+                    const scale = isLit ? 1 : abs === 1 ? 0.82 : 0.68
+                    const imgOpacity = isLit ? 1 : abs === 1 ? 0.5 : 0.28
+
                     return (
                       <button
                         key={ev.id}
-                        ref={(el) => {
-                          mobileCardRefs.current[idx] = el
-                        }}
                         type="button"
+                        aria-label={isLit ? `Open ${ev.name} mission dossier` : `Focus ${ev.name}`}
                         onClick={() => {
+                          setHasInteracted(true)
+                          if (dragStartRef.current?.moved) return
                           if (isLit) {
                             spaceAudio.onUi("tick")
                             setDossier(ev)
                           } else {
+                            spaceAudio.onUi("swish")
                             setActiveIdx(idx)
-                            scrollMobileTo(idx)
                           }
                         }}
-                        aria-label={isLit ? `Open ${ev.name} dossier` : `Center ${ev.name}`}
                         style={{
-                          transform: isLit ? "scale(1)" : "scale(0.82)",
+                          width: `${posterW.toFixed(0)}px`,
+                          height: `${posterH.toFixed(0)}px`,
+                          transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.78).toFixed(1)}deg) scale(${scale})`,
+                          opacity: visible ? 1 : 0,
+                          zIndex: 20 - abs,
+                          pointerEvents: visible ? "auto" : "none",
                         }}
-                        className={`relative aspect-[3/4] h-[min(46svh,88vw)] max-h-[46svh] w-[66vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
+                        className={`group absolute overflow-hidden bg-[#050505] text-left transition-all duration-500 ease-out focus:outline-none ${
                           isLit
-                            ? "ring-1 ring-[#E8B35A] shadow-[0_18px_46px_rgba(0,0,0,0.88)]"
-                            : "ring-1 ring-starlight/[0.18]"
+                            ? "ring-1 ring-[#E8B35A] shadow-[0_28px_80px_rgba(0,0,0,0.92),0_0_38px_rgba(232,179,90,0.2)]"
+                            : "ring-1 ring-starlight/20 shadow-[0_20px_54px_rgba(0,0,0,0.86)]"
                         }`}
                       >
                         <img
@@ -315,241 +450,113 @@ export default function EventsSection() {
                           height={800}
                           loading="lazy"
                           decoding="async"
-                          className={`h-full w-full object-cover transition-opacity duration-300 ${
-                            isLit ? "opacity-100" : "opacity-45"
-                          }`}
+                          style={{ opacity: imgOpacity }}
+                          className="h-full w-full object-cover transition-opacity duration-500 group-hover:opacity-90"
                         />
+                        <span className="font-mono-hud cinema-legible absolute bottom-3 left-3.5 text-xs tracking-[0.2em] text-starlight">
+                          0{idx + 1}
+                        </span>
                       </button>
                     )
                   })}
                 </div>
-              </div>
 
-              {/* Caption + OPEN DOSSIER / REGISTER (>= 44px tall, 12px gap, >= 12px bottom clearance) */}
-              <div className="local-text-scrim mt-3 flex w-full min-w-0 flex-col items-center pb-3 text-center">
-                <div className="font-mono-hud flex items-center gap-3 text-[11px] uppercase tracking-[0.2em]">
-                  <span className="text-starlight/85">
-                    {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
-                  </span>
-                  <span className="text-starlight/35">·</span>
-                  <span style={{ color: faction.hex }}>{faction.name}</span>
-                </div>
+                <div className="local-text-scrim mt-5 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/[0.18] pt-5 sm:flex-row">
+                  <div className="text-center sm:text-left">
+                    <div className="font-mono-hud flex items-center justify-center gap-3 text-xs uppercase tracking-[0.24em] sm:justify-start">
+                      <span className="text-starlight/75">
+                        {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
+                      </span>
+                      <span className="text-starlight/35">·</span>
+                      <span style={{ color: faction.hex }}>{faction.name}</span>
+                    </div>
+                    <h3 className="font-cinema cinema-legible mt-1.5 text-3xl font-semibold text-starlight md:text-[34px]">
+                      {active.name}
+                    </h3>
+                  </div>
 
-                <h3 className="font-cinema cinema-legible mt-1 text-xl font-semibold text-starlight">
-                  {active.name}
-                </h3>
+                  <div className="flex flex-wrap items-center justify-center gap-6">
+                    <div className="flex items-center gap-3">
+                      <span className="font-mono-hud hidden text-xs uppercase tracking-[0.18em] text-starlight/75 lg:inline">
+                        Use ← / → keys or drag
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => rotateBy(-1, true)}
+                        aria-label="Previous poster"
+                        className="inline-flex h-12 w-12 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+                      >
+                        <ArrowLeft className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => rotateBy(1, true)}
+                        aria-label="Next poster"
+                        className="inline-flex h-12 w-12 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+                      >
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </div>
 
-                <div className="mt-3 grid w-full max-w-sm grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      spaceAudio.onUi("tick")
-                      setDossier(active)
-                    }}
-                    className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-starlight/40 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition active:scale-[0.98]"
-                  >
-                    <span>Open Dossier</span>
-                  </button>
-
-                  <a
-                    href={active.formUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => spaceAudio.onUi("tick")}
-                    className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#050505] transition active:scale-[0.98]"
-                  >
-                    <span>Register</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </a>
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* ================= DESKTOP 3D CYLINDER ARC (> 820px — 100% UNCHANGED) ================= */
-            <div className="mt-5 flex flex-col items-center">
-              <div
-                ref={stageRef}
-                role="region"
-                aria-roledescription="carousel"
-                aria-label="ALGORHYTHM 2027 Mission Poster Cylinder"
-                onPointerDown={(e) => {
-                  setHasInteracted(true)
-                  dragStartRef.current = { x: e.clientX, moved: false }
-                }}
-                onPointerMove={(e) => {
-                  if (!dragStartRef.current) return
-                  const dx = e.clientX - dragStartRef.current.x
-                  if (Math.abs(dx) > 40) {
-                    dragStartRef.current = { x: e.clientX, moved: true }
-                    rotateBy(dx < 0 ? 1 : -1, true)
-                  }
-                }}
-                onPointerUp={() => {
-                  window.setTimeout(() => {
-                    dragStartRef.current = null
-                  }, 40)
-                }}
-                onPointerCancel={() => {
-                  dragStartRef.current = null
-                }}
-                style={{ perspective: "1450px", touchAction: "pan-y" }}
-                className="relative flex h-[min(58vh,560px)] min-h-[340px] w-full select-none items-center justify-center overflow-hidden"
-              >
-                {EVENTS.map((ev, idx) => {
-                  const offset = signedOffset(idx)
-                  const abs = Math.abs(offset)
-                  const isLit = offset === 0
-                  const visible = abs <= 2
-                  const angle = offset * stepDeg
-                  const rad = (angle * Math.PI) / 180
-                  const tx = Math.sin(rad) * radius
-                  const tz = (Math.cos(rad) - 1) * radius
-                  const scale = isLit ? 1 : abs === 1 ? 0.82 : 0.68
-                  const imgOpacity = isLit ? 1 : abs === 1 ? 0.5 : 0.28
-
-                  return (
                     <button
-                      key={ev.id}
                       type="button"
-                      aria-label={isLit ? `Open ${ev.name} mission dossier` : `Focus ${ev.name}`}
                       onClick={() => {
                         setHasInteracted(true)
-                        if (dragStartRef.current?.moved) return
-                        if (isLit) {
-                          spaceAudio.onUi("tick")
-                          setDossier(ev)
-                        } else {
-                          spaceAudio.onUi("swish")
-                          setActiveIdx(idx)
-                        }
+                        spaceAudio.onUi("tick")
+                        setDossier(active)
                       }}
-                      style={{
-                        width: `${posterW.toFixed(0)}px`,
-                        height: `${posterH.toFixed(0)}px`,
-                        transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.78).toFixed(1)}deg) scale(${scale})`,
-                        opacity: visible ? 1 : 0,
-                        zIndex: 20 - abs,
-                        pointerEvents: visible ? "auto" : "none",
-                      }}
-                      className={`group absolute overflow-hidden bg-[#050505] text-left transition-all duration-500 ease-out focus:outline-none ${
-                        isLit
-                          ? "ring-1 ring-[#E8B35A] shadow-[0_28px_80px_rgba(0,0,0,0.92),0_0_38px_rgba(232,179,90,0.2)]"
-                          : "ring-1 ring-starlight/20 shadow-[0_20px_54px_rgba(0,0,0,0.86)]"
-                      }`}
+                      className="font-mono-hud inline-flex min-h-[46px] items-center gap-2 border border-starlight/40 px-5 text-xs uppercase tracking-[0.22em] text-starlight transition hover:border-stellar hover:text-stellarlight"
                     >
-                      <img
-                        src={isLit ? ev.poster : ev.posterSmall}
-                        alt={ev.posterAlt}
-                        width={640}
-                        height={800}
-                        loading="lazy"
-                        decoding="async"
-                        style={{ opacity: imgOpacity }}
-                        className="h-full w-full object-cover transition-opacity duration-500 group-hover:opacity-90"
-                      />
-                      <span className="font-mono-hud cinema-legible absolute bottom-3 left-3.5 text-xs tracking-[0.2em] text-starlight">
-                        0{idx + 1}
-                      </span>
-                    </button>
-                  )
-                })}
-              </div>
-
-              <div className="local-text-scrim mt-5 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/[0.18] pt-5 sm:flex-row">
-                <div className="text-center sm:text-left">
-                  <div className="font-mono-hud flex items-center justify-center gap-3 text-xs uppercase tracking-[0.24em] sm:justify-start">
-                    <span className="text-starlight/75">
-                      {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
-                    </span>
-                    <span className="text-starlight/35">·</span>
-                    <span style={{ color: faction.hex }}>{faction.name}</span>
-                  </div>
-                  <h3 className="font-cinema cinema-legible mt-1.5 text-3xl font-semibold text-starlight md:text-[34px]">
-                    {active.name}
-                  </h3>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center gap-6">
-                  <div className="flex items-center gap-3">
-                    <span className="font-mono-hud hidden text-xs uppercase tracking-[0.18em] text-starlight/75 lg:inline">
-                      Use ← / → keys or drag
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => rotateBy(-1, true)}
-                      aria-label="Previous poster"
-                      className="inline-flex h-12 w-12 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
-                    >
-                      <ArrowLeft className="h-4 w-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => rotateBy(1, true)}
-                      aria-label="Next poster"
-                      className="inline-flex h-12 w-12 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
-                    >
-                      <ArrowRight className="h-4 w-4" />
+                      <span>Open Dossier</span>
+                      <ArrowUpRight className="h-4 w-4 text-stellar" />
                     </button>
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setHasInteracted(true)
-                      spaceAudio.onUi("tick")
-                      setDossier(active)
-                    }}
-                    className="font-mono-hud inline-flex min-h-[46px] items-center gap-2 border border-starlight/40 px-5 text-xs uppercase tracking-[0.22em] text-starlight transition hover:border-stellar hover:text-stellarlight"
-                  >
-                    <span>Open Dossier</span>
-                    <ArrowUpRight className="h-4 w-4 text-stellar" />
-                  </button>
                 </div>
               </div>
-            </div>
-          )
-        ) : (
-          <div className="mt-4">
-            <Suspense
-              fallback={
-                <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/[0.16] font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/70">
-                  Mapping star coordinates...
-                </div>
-              }
-            >
-              <ConstellationMap
-                activeIdx={activeIdx}
-                onFocusIdx={(idx) => {
-                  setHasInteracted(true)
-                  setActiveIdx(idx)
-                }}
-                onOpenDossier={(ev) => {
-                  setHasInteracted(true)
-                  setDossier(ev)
-                }}
-              />
-            </Suspense>
-            <div className="local-text-scrim mt-4 flex flex-wrap items-center justify-between gap-4">
-              <p className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/85">
-                {active.name} · {faction.name}
-              </p>
-              <button
-                type="button"
-                onClick={() => {
-                  spaceAudio.onUi("tick")
-                  setDossier(active)
-                }}
-                className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.22em]"
+            )
+          ) : (
+            <div className="mt-4">
+              <Suspense
+                fallback={
+                  <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/[0.16] font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/70">
+                    Mapping star coordinates...
+                  </div>
+                }
               >
-                <span>Open Dossier</span>
-                <ArrowUpRight className="h-4 w-4 text-stellar" />
-              </button>
+                <ConstellationMap
+                  activeIdx={activeIdx}
+                  onFocusIdx={(idx) => {
+                    setHasInteracted(true)
+                    setActiveIdx(idx)
+                  }}
+                  onOpenDossier={(ev) => {
+                    setHasInteracted(true)
+                    setDossier(ev)
+                  }}
+                />
+              </Suspense>
+              <div className="local-text-scrim mt-4 flex flex-wrap items-center justify-between gap-4">
+                <p className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/85">
+                  {active.name} · {faction.name}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    spaceAudio.onUi("tick")
+                    setDossier(active)
+                  }}
+                  className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.22em]"
+                >
+                  <span>Open Dossier</span>
+                  <ArrowUpRight className="h-4 w-4 text-stellar" />
+                </button>
+              </div>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* MISSION DOSSIER: Bottom Sheet (88dvh) on mobile; Right Drawer (100dvh) on desktop */}
+      {/* MISSION DOSSIER (mounted outside filmReadyRef so opening it is never gated) */}
       <AnimatePresence>
         {dossier && (
           <motion.div

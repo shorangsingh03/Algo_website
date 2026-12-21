@@ -2,10 +2,12 @@ import { useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpRight, Plus } from "lucide-react"
 import { FAQ } from "@/content/algorhythm"
+import { useFilmReady } from "@/lib/useFilmReady"
 import { spaceAudio } from "@/lib/audio"
 
 export default function FaqSection() {
   const [openIdx, setOpenIdx] = useState<number | null>(0)
+  const filmReadyRef = useFilmReady<HTMLDivElement>(398, 412)
 
   return (
     <section
@@ -14,7 +16,10 @@ export default function FaqSection() {
       data-frame-end="412"
       className="cv-section mobile-section-safe relative flex min-h-[100svh] items-center px-5 pb-24 pt-32 sm:px-10 lg:px-16"
     >
-      <div className="relative z-10 mx-auto grid w-full min-w-0 max-w-[1360px] grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-12">
+      <div
+        ref={filmReadyRef}
+        className="relative z-10 mx-auto grid w-full min-w-0 max-w-[1360px] grid-cols-1 gap-10 will-change-[transform,opacity] lg:grid-cols-12 lg:gap-12"
+      >
         <div className="local-text-scrim min-w-0 lg:col-span-4">
           <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
             VI · Process FAQ

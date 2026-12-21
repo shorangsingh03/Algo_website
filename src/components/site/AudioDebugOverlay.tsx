@@ -1,26 +1,47 @@
-import { useEffect, useState } from "react"
-import { Check, Copy, RotateCcw, X } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { Check, Copy, Play, RotateCcw, Square, X } from "lucide-react"
 import {
   exportBeatsTs,
+  getBeatLimiterMode,
   getBeats,
   resetBeats,
+  setBeatLimiterMode,
   updateBeatTiming,
   type BeatConfig,
+  type BeatLimiterMode,
 } from "@/config/beats"
 import { getLatestFrameTelemetry, type FrameTelemetry } from "@/lib/frames"
 import { spaceAudio, type AudioDebugSnapshot, type CueId } from "@/lib/audio"
 
-type TunerTab = "beats" | "audio"
+type TunerTab = "sync" | "beats" | "audio"
+
+interface SimReport {
+  speedPxPerSec: number
+  limiterMode: BeatLimiterMode
+  viewport: string
+  totalDurationSec: number
+  maxLagFrames: number
+  maxLagSeconds: number
+  outOfSyncEvents: number
+  secondsPerBeat: Record<string, number>
+}
 
 export default function AudioDebugOverlay() {
   const [open, setOpen] = useState(false)
-  const [tab, setTab] = useState<TunerTab>("beats")
+  const [tab, setTab] = useState<TunerTab>("sync")
   const [selectedBeatId, setSelectedBeatId] = useState<string>("plunge")
   const [followLiveBeat, setFollowLiveBeat] = useState(true)
   const [telemetry, setTelemetry] = useState<FrameTelemetry>(() => getLatestFrameTelemetry())
   const [beats, setBeats] = useState<readonly BeatConfig[]>(() => getBeats())
+  const [limiterMode, setLimiterModeState] = useState<BeatLimiterMode>(() => getBeatLimiterMode())
   const [audioSnap, setAudioSnap] = useState<AudioDebugSnapshot>(() => spaceAudio.getDebugSnapshot())
   const [copiedWhat, setCopiedWhat] = useState<string | null>(null)
+
+  // Scroll simulator state
+  const [simSpeed, setSimSpeed] = useState<number | null>(null)
+  const [simProgress, setSimProgress] = useState(0)
+  const [simReport, setSimReport] = useState<SimReport | null>(null)
+  const simRafRef = useRef<number>(0)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -41,13 +62,99 @@ export default function AudioDebugOverlay() {
       const t = getLatestFrameTelemetry()
       setTelemetry(t)
       setBeats([...getBeats()])
+      setLimiterModeState(getBeatLimiterMode())
       setAudioSnap(spaceAudio.getDebugSnapshot())
       if (followLiveBeat) {
         setSelectedBeatId(t.beatId)
       }
-    }, 100)
+    }, 80)
     return () => window.clearInterval(id)
   }, [open, followLiveBeat])
+
+  useEffect(() => {
+    return () => {
+      if (simRafRef.current) cancelAnimationFrame(simRafRef.current)
+    }
+  }, [])
+
+  const stopSimulation = () => {
+    if (simRafRef.current) {
+      cancelAnimationFrame(simRafRef.current)
+      simRafRef.current = 0
+    }
+    setSimSpeed(null)
+  }
+
+  const startSimulation = (speedPxPerSec: number) => {
+    stopSimulation()
+    setSimReport(null)
+    setSimSpeed(speedPxPerSec)
+    setSimProgress(0)
+
+    const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight)
+    window.scrollTo({ top: 0, behavior: "auto" })
+
+    const secondsPerBeat: Record<string, number> = {}
+    let maxLagFrames = 0
+    let maxLagSeconds = 0
+    let outOfSyncEvents = 0
+    let wasOutOfSync = false
+
+    const startedAt = performance.now()
+    let prevMs = startedAt
+    let scrollY = 0
+    let settleTicks = 0
+
+    const step = (now: number) => {
+      const dtSec = Math.min(0.06, Math.max(0.004, (now - prevMs) / 1000))
+      prevMs = now
+
+      if (scrollY < maxScroll) {
+        scrollY = Math.min(maxScroll, scrollY + speedPxPerSec * dtSec)
+        window.scrollTo({ top: scrollY, behavior: "auto" })
+        setSimProgress(scrollY / maxScroll)
+      } else {
+        settleTicks++
+      }
+
+      const t = getLatestFrameTelemetry()
+      secondsPerBeat[t.beatId] = Number(((secondsPerBeat[t.beatId] ?? 0) + dtSec).toFixed(2))
+
+      const absLag = Math.abs(t.lagFrames)
+      if (absLag > maxLagFrames) {
+        maxLagFrames = Number(absLag.toFixed(2))
+        maxLagSeconds = Number(Math.abs(t.lagSeconds).toFixed(2))
+      }
+
+      if (t.outOfSync && !wasOutOfSync) {
+        outOfSyncEvents++
+        wasOutOfSync = true
+      } else if (!t.outOfSync) {
+        wasOutOfSync = false
+      }
+
+      if (scrollY >= maxScroll && settleTicks >= 18) {
+        simRafRef.current = 0
+        setSimSpeed(null)
+        setSimProgress(1)
+        setSimReport({
+          speedPxPerSec,
+          limiterMode: getBeatLimiterMode(),
+          viewport: `${window.innerWidth}x${window.innerHeight}`,
+          totalDurationSec: Number(((now - startedAt) / 1000).toFixed(2)),
+          maxLagFrames,
+          maxLagSeconds,
+          outOfSyncEvents,
+          secondsPerBeat,
+        })
+        return
+      }
+
+      simRafRef.current = requestAnimationFrame(step)
+    }
+
+    simRafRef.current = requestAnimationFrame(step)
+  }
 
   if (!open) return null
 
@@ -60,6 +167,11 @@ export default function AudioDebugOverlay() {
       maxFrameRate: activeBeat.maxFrameRate + dFps,
     })
     setBeats([...getBeats()])
+  }
+
+  const toggleLimiterMode = (mode: BeatLimiterMode) => {
+    setBeatLimiterMode(mode)
+    setLimiterModeState(mode)
   }
 
   const nudgeCue = (id: CueId, ds: number, de: number) => {
@@ -77,56 +189,219 @@ export default function AudioDebugOverlay() {
     }
   }
 
+  const sectionsMatch = telemetry.activeSectionId === telemetry.footageSectionId
   const limiterColor =
-    telemetry.limiterState === "DWELL_HOLD"
-      ? "text-[#E8B35A]"
-      : telemetry.limiterState === "RATE_CAPPED"
-        ? "text-[#8EC8FF]"
-        : telemetry.limiterState === "SKIPPED"
-          ? "text-[#E09A9E]"
-          : "text-starlight/80"
+    telemetry.limiterState === "LAG_CLAMPED"
+      ? "text-[#E09A9E]"
+      : telemetry.limiterState === "DWELL_HOLD"
+        ? "text-[#E8B35A]"
+        : telemetry.limiterState === "RATE_CAPPED"
+          ? "text-[#8EC8FF]"
+          : "text-starlight/85"
 
   return (
     <aside
       role="dialog"
-      aria-label="Beat & Audio Debug Tuner"
-      className="font-mono-hud fixed bottom-5 left-5 z-[95] w-[min(410px,calc(100vw-2.5rem))] border border-starlight/25 bg-[#050505]/96 p-4 text-[11px] text-starlight shadow-2xl"
+      aria-label="Sync, Beat & Audio Debug Tuner"
+      className="font-mono-hud fixed bottom-5 left-5 z-[95] max-h-[82dvh] w-[min(430px,calc(100vw-2.5rem))] overflow-y-auto border border-starlight/25 bg-[#050505]/96 p-4 text-[11px] text-starlight shadow-2xl"
     >
       {/* Header + Tabs */}
       <div className="flex items-center justify-between gap-2 border-b border-starlight/[0.16] pb-2.5">
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setTab("beats")}
-            className={`uppercase tracking-[0.18em] ${
-              tab === "beats" ? "border-b border-stellar pb-0.5 text-stellar" : "text-starlight/60 hover:text-starlight"
-            }`}
-          >
-            Beats (~)
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("audio")}
-            className={`uppercase tracking-[0.18em] ${
-              tab === "audio" ? "border-b border-stellar pb-0.5 text-stellar" : "text-starlight/60 hover:text-starlight"
-            }`}
-          >
-            Audio
-          </button>
+          {(["sync", "beats", "audio"] as TunerTab[]).map((k) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setTab(k)}
+              className={`uppercase tracking-[0.18em] ${
+                tab === k
+                  ? "border-b border-stellar pb-0.5 text-stellar"
+                  : "text-starlight/60 hover:text-starlight"
+              }`}
+            >
+              {k === "sync" ? "Sync (~)" : k}
+            </button>
+          ))}
         </div>
 
         <button
           type="button"
-          onClick={() => setOpen(false)}
+          onClick={() => {
+            stopSimulation()
+            setOpen(false)
+          }}
           className="inline-flex items-center gap-1 text-starlight/75 hover:text-starlight"
         >
           <X className="h-3.5 w-3.5" /> Close
         </button>
       </div>
 
-      {tab === "beats" ? (
+      {tab === "sync" ? (
         <>
-          {/* Live Beat & Limiter Readout */}
+          {/* Sync Status Banner */}
+          <div className="mt-3 flex items-center justify-between border-b border-starlight/[0.16] pb-3">
+            <span className="uppercase tracking-[0.16em] text-starlight/70">Sync Invariant</span>
+            {telemetry.outOfSync ? (
+              <span className="bg-[#dc2626] px-2.5 py-0.5 font-semibold uppercase tracking-[0.16em] text-white">
+                OUT OF SYNC ({(telemetry.outOfSyncDurationMs / 1000).toFixed(2)}s)
+              </span>
+            ) : (
+              <span
+                className={`border px-2 py-0.5 uppercase tracking-[0.14em] ${
+                  sectionsMatch
+                    ? "border-emerald-400/50 text-emerald-300"
+                    : "border-stellar/60 text-stellar"
+                }`}
+              >
+                {sectionsMatch ? "IN SYNC" : `CATCHING UP (${Math.round(telemetry.outOfSyncDurationMs)}ms)`}
+              </span>
+            )}
+          </div>
+
+          {/* Live Sync Telemetry */}
+          <dl className="mt-3 space-y-1.5 border-b border-starlight/[0.16] pb-3">
+            <div className="flex justify-between gap-2">
+              <dt className="text-starlight/60">Displayed / Target Frame</dt>
+              <dd>
+                {telemetry.displayedFrame.toFixed(1)} / {telemetry.targetFrame.toFixed(1)}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-starlight/60">Lag (frames / sec)</dt>
+              <dd className={Math.abs(telemetry.lagFrames) > 10 ? "text-[#ff6b6b]" : "text-starlight"}>
+                {telemetry.lagFrames >= 0 ? "+" : ""}
+                {telemetry.lagFrames.toFixed(1)} f ({telemetry.lagSeconds >= 0 ? "+" : ""}
+                {telemetry.lagSeconds.toFixed(2)}s)
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-starlight/60">Active Section (Scroll)</dt>
+              <dd className="text-white">{telemetry.activeSectionId}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-starlight/60">Footage Section (Film)</dt>
+              <dd className={sectionsMatch ? "text-emerald-300" : "text-stellar"}>
+                {telemetry.footageSectionId}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <dt className="text-starlight/60">BEAT_LIMITER_MODE</dt>
+              <dd className="flex gap-1">
+                {(["off", "lag-clamped"] as BeatLimiterMode[]).map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => toggleLimiterMode(m)}
+                    className={`border px-2 py-0.5 text-[10px] uppercase tracking-[0.12em] ${
+                      limiterMode === m
+                        ? "border-stellar bg-stellar/15 text-stellar"
+                        : "border-starlight/25 text-starlight/65 hover:text-starlight"
+                    }`}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </dd>
+            </div>
+          </dl>
+
+          {/* Simulate Scroll Controls */}
+          <div className="mt-3">
+            <div className="mb-2 flex items-center justify-between">
+              <span className="uppercase tracking-[0.16em] text-starlight/75">Simulate Scroll</span>
+              {simSpeed !== null && (
+                <button
+                  type="button"
+                  onClick={stopSimulation}
+                  className="inline-flex items-center gap-1 border border-[#ff6b6b]/60 px-2 py-0.5 text-[10px] uppercase text-[#ff6b6b]"
+                >
+                  <Square className="h-2.5 w-2.5" /> Stop ({Math.round(simProgress * 100)}%)
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { label: "Relaxed", px: 600 },
+                { label: "Normal", px: 1500 },
+                { label: "Flick", px: 4000 },
+              ].map((opt) => (
+                <button
+                  key={opt.px}
+                  type="button"
+                  disabled={simSpeed !== null}
+                  onClick={() => startSimulation(opt.px)}
+                  className={`flex flex-col items-center border px-2 py-1.5 text-[10px] uppercase tracking-[0.1em] transition ${
+                    simSpeed === opt.px
+                      ? "border-stellar bg-stellar/15 text-stellar"
+                      : "border-starlight/25 text-starlight/85 hover:border-stellar hover:text-stellar disabled:opacity-45"
+                  }`}
+                >
+                  <span className="inline-flex items-center gap-1">
+                    <Play className="h-2.5 w-2.5" /> {opt.label}
+                  </span>
+                  <span className="text-[9px] text-starlight/60">{opt.px}px/s</span>
+                </button>
+              ))}
+            </div>
+
+            {simSpeed !== null && (
+              <div className="mt-2 h-1 w-full overflow-hidden bg-starlight/15">
+                <div
+                  className="h-full origin-left bg-stellar"
+                  style={{ transform: `scaleX(${simProgress.toFixed(3)})` }}
+                />
+              </div>
+            )}
+
+            {/* Copyable JSON Report */}
+            {simReport && (
+              <div className="mt-3 border border-starlight/20 bg-[#0b0b0e] p-2.5">
+                <div className="flex items-center justify-between gap-2 pb-1.5">
+                  <span className="text-[10px] uppercase tracking-[0.14em] text-stellar">
+                    {simReport.speedPxPerSec}px/s · {simReport.totalDurationSec}s
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void copyText("sim", JSON.stringify(simReport, null, 2))}
+                    className="inline-flex items-center gap-1 border border-stellar px-2 py-0.5 text-[10px] uppercase tracking-[0.14em] text-stellar hover:bg-stellar hover:text-[#050505]"
+                  >
+                    {copiedWhat === "sim" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+                    {copiedWhat === "sim" ? "Copied JSON" : "Copy JSON"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 border-y border-starlight/15 py-1.5 text-[10px]">
+                  <div>
+                    Max Lag:{" "}
+                    <strong className="text-white">
+                      {simReport.maxLagFrames}f ({simReport.maxLagSeconds}s)
+                    </strong>
+                  </div>
+                  <div>
+                    OOS Events:{" "}
+                    <strong
+                      className={simReport.outOfSyncEvents === 0 ? "text-emerald-300" : "text-[#ff6b6b]"}
+                    >
+                      {simReport.outOfSyncEvents}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-starlight/80">
+                  {Object.entries(simReport.secondsPerBeat).map(([beatId, sec]) => (
+                    <div key={beatId} className="flex justify-between">
+                      <span className="truncate text-starlight/60">{beatId}</span>
+                      <span>{sec.toFixed(2)}s</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      ) : tab === "beats" ? (
+        <>
           <dl className="mt-3 space-y-1.5 border-b border-starlight/[0.16] pb-3">
             <div className="flex justify-between gap-2">
               <dt className="text-starlight/60">Current Beat</dt>
@@ -140,7 +415,9 @@ export default function AudioDebugOverlay() {
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-starlight/60">Limiter State</dt>
-              <dd className={limiterColor}>{telemetry.limiterState}</dd>
+              <dd className={limiterColor}>
+                {telemetry.limiterMode === "off" ? "OFF (direct ease)" : telemetry.limiterState}
+              </dd>
             </div>
             <div className="flex justify-between gap-2">
               <dt className="text-starlight/60">Beat Dwell</dt>
@@ -151,7 +428,6 @@ export default function AudioDebugOverlay() {
             </div>
           </dl>
 
-          {/* Beat Selector Chips */}
           <div className="mt-3 border-b border-starlight/[0.16] pb-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="text-starlight/65">Edit Beat: {activeBeat.id}</span>
@@ -186,7 +462,6 @@ export default function AudioDebugOverlay() {
               ))}
             </div>
 
-            {/* Live minDwellMs & maxFrameRate Controls */}
             <div className="mt-3 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-starlight/75">
@@ -210,13 +485,13 @@ export default function AudioDebugOverlay() {
             </div>
           </div>
 
-          {/* Export beats.ts + Reset */}
           <div className="mt-3 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
                 resetBeats()
                 setBeats([...getBeats()])
+                setLimiterModeState(getBeatLimiterMode())
               }}
               className="inline-flex items-center gap-1 border border-starlight/25 px-2.5 py-1 text-[10px] uppercase tracking-[0.14em] text-starlight/75 hover:border-stellar hover:text-starlight"
             >

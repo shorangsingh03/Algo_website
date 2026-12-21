@@ -27,10 +27,6 @@ function SiteShell({
     spaceAudio.setLiteMode(liteMode)
   }, [liteMode])
 
-  const warmExperience = useCallback(() => {
-    void loadSiteExperience()
-  }, [])
-
   const handleIgnite = useCallback(
     (withAudio: boolean) => {
       void loadSiteExperience()
@@ -54,7 +50,7 @@ function SiteShell({
         </Suspense>
       )}
 
-      <SiteLoader onIgnite={handleIgnite} onWarmExperience={warmExperience} />
+      <SiteLoader onIgnite={handleIgnite} />
     </main>
   )
 }

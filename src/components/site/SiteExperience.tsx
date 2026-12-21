@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect } from "react"
+import { RUNWAY_HEIGHTS } from "@/config/beats"
 import { useSiteExperience } from "@/lib/factionContext"
 import { useDesktopSmoothScroll } from "@/lib/smoothScroll"
 import CinemaEffects from "@/components/site/CinemaEffects"
@@ -32,7 +33,6 @@ export default function SiteExperience({
 
   useDesktopSmoothScroll(ignited && !liteMode)
 
-  // Notify FrameBackdrop immediately after sections mount so [data-frame-start/end] anchors measure cleanly
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"))
@@ -49,38 +49,47 @@ export default function SiteExperience({
         <SiteHero ignited={ignited} />
         <AboutSection />
 
-        <SceneInterlude
-          id="horizon-dive"
-          beatId="horizon_line"
-          frameStart={112}
-          frameEnd={142}
-          runwayHeight="225svh"
-          numeral="II"
-          statement={
-            <>
-              Where gravity bends <strong className="font-bold text-white">light</strong>,
-              <br />
-              engineering bends the <strong className="font-bold text-white">future</strong>.
-            </>
-          }
-        />
+        {/* Plunge 250svh (4.5s, no text) + "Where gravity bends light" 110svh (2s) inside #horizon-dive */}
+        <div id="horizon-dive">
+          <SceneInterlude
+            frameStart={112}
+            frameEnd={130}
+            runwayHeight={RUNWAY_HEIGHTS.plunge}
+          />
+          <SceneInterlude
+            beatId="horizon_line"
+            frameStart={130}
+            frameEnd={142}
+            runwayHeight={RUNWAY_HEIGHTS.horizon_line}
+            numeral="II"
+            statement={
+              <>
+                Where gravity bends <strong className="font-bold text-white">light</strong>,
+                <br />
+                engineering bends the <strong className="font-bold text-white">future</strong>.
+              </>
+            }
+          />
+        </div>
 
+        {/* Legacy 280svh (5s) + Hyperjump 170svh (3s) = 450svh total on desktop */}
         <LegacyInterlude
           id="legacy-bridge"
           frameStart={142}
           frameEnd={198}
-          runwayHeight="310svh"
+          runwayHeight={`calc(${RUNWAY_HEIGHTS.legacy} + ${RUNWAY_HEIGHTS.hyperjump})`}
           onLegacy={onLegacy}
         />
 
         <FactionsSection />
 
+        {/* Observation Window: 195svh (3.5s) */}
         <SceneInterlude
           id="window-view"
           beatId="window"
           frameStart={218}
           frameEnd={252}
-          runwayHeight="185svh"
+          runwayHeight={RUNWAY_HEIGHTS.window}
           numeral="IV"
           mobilePosition="top"
           desktopPosition="top-left"
@@ -93,12 +102,13 @@ export default function SiteExperience({
 
         <EventsSection />
 
+        {/* Core Impact: 220svh (4s) */}
         <SceneInterlude
           id="core-impact"
           beatId="impact"
           frameStart={294}
           frameEnd={324}
-          runwayHeight="200svh"
+          runwayHeight={RUNWAY_HEIGHTS.impact}
           numeral="V"
           statement={
             <>

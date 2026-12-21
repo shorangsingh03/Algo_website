@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from "react"
 import { MEDIA_CONFIG, SCENE_GRADES, type SceneKey } from "@/config/media"
-import { getBeatForFrame, type BeatConfig } from "@/config/beats"
+import {
+  BEAT_EFFECT_COOLDOWN_MS,
+  MAX_LAG_FRAMES_DESKTOP,
+  MAX_LAG_FRAMES_MOBILE,
+  getBeatForFrame,
+  getBeatLimiterMode,
+  getBeats,
+  getSectionIdForFrame,
+  type BeatConfig,
+  type BeatLimiterMode,
+} from "@/config/beats"
 import {
   HERO_INTRO_END_FRAME,
   KEYFRAME_INDICES,
@@ -22,6 +32,7 @@ import { useSiteExperience } from "@/lib/factionContext"
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value))
 
 interface AnchorSegment {
+  id: string
   top: number
   bottom: number
   startFrame: number
@@ -163,6 +174,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       window.innerWidth <= 820 ||
       (window.matchMedia?.("(pointer: coarse)").matches ?? false)
     const dprCap = isTouchOrMobile ? 1.5 : 2.0
+    const maxLagFrames = isTouchOrMobile ? MAX_LAG_FRAMES_MOBILE : MAX_LAG_FRAMES_DESKTOP
 
     const keyframeSet = new Set<number>(
       KEYFRAME_INDICES.map((k) => (liteMode ? k & ~1 : k)),
@@ -170,6 +182,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     let cancelled = false
     let targetFrame = 0
+    let activeSectionId = "top"
     let shownFrame = 0
     let prevShown = 0
     let drawn = -1
@@ -186,11 +199,16 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let lastCanvasCssW = 0
     let lastCanvasCssH = 0
 
+    // Beat state & crossing-based effect firing (1.5s cooldown per beat, resets above beat)
     let activeBeatId = "hero"
     let beatEnteredMs = performance.now()
-    let beatFlashFired = false
-    let beatSoundFired = false
     let skipUntilMs = 0
+    const firedSoundBeats = new Set<string>()
+    const firedFlashBeats = new Set<string>()
+    const lastBeatEffectMs = new Map<string, number>()
+
+    // Out-of-sync tracking (section mismatch > 500ms)
+    let mismatchStartMs: number | null = null
 
     const frames = new Map<number, ImageBitmap>()
 
@@ -302,40 +320,48 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
           const rect = el.getBoundingClientRect()
           const top = rect.top + window.scrollY
           const bottom = top + Math.max(rect.height, 1)
+          const startFrame = Number(el.dataset.frameStart ?? 0)
+          const endFrame = Number(el.dataset.frameEnd ?? count - 1)
           return {
+            id: el.id || getSectionIdForFrame(startFrame),
             top,
             bottom,
-            startFrame: Number(el.dataset.frameStart ?? 0),
-            endFrame: Number(el.dataset.frameEnd ?? count - 1),
+            startFrame,
+            endFrame,
           }
         })
         .sort((a, b) => a.top - b.top)
     }
 
-    const computeScrollFrame = (): { frame: number; introActive: boolean } => {
+    const computeScrollFrame = (): { frame: number; sectionId: string; introActive: boolean } => {
       const vh = window.innerHeight
       const scrollY = window.scrollY
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - vh)
 
       if (scrollY < 16) {
-        if (!ignitedRef.current) return { frame: 0, introActive: false }
-        if (reduceMotion) return { frame: HERO_INTRO_END_FRAME, introActive: false }
+        if (!ignitedRef.current) return { frame: 0, sectionId: "top", introActive: false }
+        if (reduceMotion) return { frame: HERO_INTRO_END_FRAME, sectionId: "top", introActive: false }
         const elapsed = performance.now() - (introStartMsRef.current ?? performance.now())
         const delayMs = fastIntroRef.current ? 420 : 950
         const playMs = fastIntroRef.current ? 980 : 1850
         const rawT = (elapsed - delayMs) / playMs
         const t = clamp(rawT, 0, 1)
         const eased = 1 - Math.pow(1 - t, 2.2)
-        return { frame: eased * HERO_INTRO_END_FRAME, introActive: rawT < 1 }
+        return { frame: eased * HERO_INTRO_END_FRAME, sectionId: "top", introActive: rawT < 1 }
       }
 
       if (segments.length === 0) {
-        return { frame: clamp(scrollY / maxScroll, 0, 1) * (count - 1), introActive: false }
+        const f = clamp(scrollY / maxScroll, 0, 1) * (count - 1)
+        return { frame: f, sectionId: getSectionIdForFrame(f), introActive: false }
       }
 
       const probe = scrollY + vh * 0.42
       if (probe <= segments[0].top) {
-        return { frame: Math.max(HERO_INTRO_END_FRAME, segments[0].startFrame), introActive: false }
+        return {
+          frame: Math.max(HERO_INTRO_END_FRAME, segments[0].startFrame),
+          sectionId: segments[0].id,
+          introActive: false,
+        }
       }
 
       for (let i = 0; i < segments.length; i++) {
@@ -344,8 +370,10 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
           const localT = clamp((probe - seg.top) / Math.max(1, seg.bottom - seg.top), 0, 1)
           const effectiveStart =
             i === 0 ? Math.max(seg.startFrame, HERO_INTRO_END_FRAME) : seg.startFrame
+          const f = effectiveStart + (seg.endFrame - effectiveStart) * localT
           return {
-            frame: effectiveStart + (seg.endFrame - effectiveStart) * localT,
+            frame: f,
+            sectionId: seg.id,
             introActive: false,
           }
         }
@@ -353,15 +381,18 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
           const next = segments[i + 1]
           if (probe > seg.bottom && probe < next.top) {
             const gapT = clamp((probe - seg.bottom) / Math.max(1, next.top - seg.bottom), 0, 1)
+            const f = seg.endFrame + (next.startFrame - seg.endFrame) * gapT
             return {
-              frame: seg.endFrame + (next.startFrame - seg.endFrame) * gapT,
+              frame: f,
+              sectionId: gapT < 0.5 ? seg.id : next.id,
               introActive: false,
             }
           }
         }
       }
 
-      return { frame: segments[segments.length - 1].endFrame, introActive: false }
+      const last = segments[segments.length - 1]
+      return { frame: last.endFrame, sectionId: last.id, introActive: false }
     }
 
     const quantizeIndex = (raw: number): number => {
@@ -369,7 +400,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return liteMode ? clamped & ~1 : clamped
     }
 
-    // Directional prefetch (+40 ahead, -15 behind) + permanent 8 keyframes — runs once ignited
     const requestWindow = (center: number) => {
       if (!ignitedRef.current) return
       const step = liteMode ? 2 : 1
@@ -536,12 +566,70 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
+    /**
+     * Frame-crossing effect dispatcher (Task 3):
+     * Fires sound cues and flashes when displayedFrame first crosses a beat's start/flash frame
+     * moving forward, even if a fast 4000px/s flick skips most of the beat's frames.
+     * Enforces 1.5s cooldown per beat and resets automatically when scrolling back above the beat.
+     */
+    const processCrossedBeatEffects = (prevF: number, nextF: number, now: number) => {
+      const beats = getBeats()
+
+      // Reset beats the user scrolled back above
+      for (let i = 0; i < beats.length; i++) {
+        const b = beats[i]
+        if (nextF < b.startFrame - 2) {
+          firedSoundBeats.delete(b.id)
+          firedFlashBeats.delete(b.id)
+        }
+      }
+
+      if (nextF <= prevF) return
+
+      for (let i = 0; i < beats.length; i++) {
+        const b = beats[i]
+
+        // 1. Sound cue on crossing startFrame (once per pass, 1.5s cooldown)
+        if (
+          b.soundCue &&
+          !firedSoundBeats.has(b.id) &&
+          prevF < b.startFrame &&
+          nextF >= b.startFrame
+        ) {
+          const lastMs = lastBeatEffectMs.get(`s:${b.id}`) ?? 0
+          if (now - lastMs >= BEAT_EFFECT_COOLDOWN_MS) {
+            firedSoundBeats.add(b.id)
+            lastBeatEffectMs.set(`s:${b.id}`, now)
+            fireBeatSound(b.soundCue)
+          }
+        }
+
+        // 2. Flash / Impact shockwave / Embers on crossing flashFrame (or startFrame)
+        const triggerFrame = b.flashFrame ?? b.startFrame
+        if (
+          b.flashKind &&
+          !firedFlashBeats.has(b.id) &&
+          prevF < triggerFrame &&
+          nextF >= triggerFrame
+        ) {
+          const lastMs = lastBeatEffectMs.get(`f:${b.id}`) ?? 0
+          if (now - lastMs >= BEAT_EFFECT_COOLDOWN_MS) {
+            firedFlashBeats.add(b.id)
+            lastBeatEffectMs.set(`f:${b.id}`, now)
+            fireBeatFlashAndImpact(b)
+          }
+        }
+      }
+    }
+
     const updateTelemetry = (
       frameFloat: number,
       velocity: number,
       beat: BeatConfig,
       beatElapsedMs: number,
+      limiterMode: BeatLimiterMode,
       limiterState: LimiterState,
+      now: number,
     ) => {
       const idx = clamp(Math.round(frameFloat), 0, count - 1)
       const progress = idx / Math.max(1, count - 1)
@@ -549,6 +637,21 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const grade = getSceneGradeForFrame(idx)
       const beatSpan = Math.max(1, beat.endFrame - beat.startFrame)
       const beatProgress = clamp((frameFloat - beat.startFrame) / beatSpan, 0, 1)
+
+      const footageSectionId = getSectionIdForFrame(frameFloat)
+      const lagFrames = targetFrame - frameFloat
+      // Approximate film seconds at ~10 frames/sec baseline
+      const lagSeconds = lagFrames / 10
+
+      // Track continuous section/footage mismatch duration (red OUT OF SYNC if > 500ms)
+      let outOfSyncDurationMs = 0
+      if (ignitedRef.current && window.scrollY >= 16 && activeSectionId !== footageSectionId) {
+        if (mismatchStartMs === null) mismatchStartMs = now
+        outOfSyncDurationMs = now - mismatchStartMs
+      } else {
+        mismatchStartMs = null
+      }
+      const outOfSync = outOfSyncDurationMs > 500
 
       if (sector.roman !== activeSectorRef.current) {
         activeSectorRef.current = sector.roman
@@ -573,6 +676,12 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         frame: idx,
         displayedFrame: frameFloat,
         targetFrame,
+        lagFrames,
+        lagSeconds,
+        activeSectionId,
+        footageSectionId,
+        outOfSync,
+        outOfSyncDurationMs,
         progress,
         velocity,
         isLetterbox,
@@ -586,6 +695,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         beatElapsedMs,
         beatMinDwellMs: beat.minDwellMs,
         beatMaxFps: beat.maxFrameRate,
+        limiterMode,
         limiterState,
       })
       spaceAudio.syncScroll(idx, velocity)
@@ -600,67 +710,50 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const dtSec = clamp((now - lastTickMs) / 1000, 0.004, 0.06)
       lastTickMs = now
 
-      const { frame: nextTarget, introActive } = computeScrollFrame()
+      const { frame: nextTarget, sectionId: nextSectionId, introActive } = computeScrollFrame()
       targetFrame = nextTarget
+      activeSectionId = nextSectionId
 
+      const limiterMode = getBeatLimiterMode()
       let currentBeat = getBeatForFrame(shownFrame)
       if (currentBeat.id !== activeBeatId) {
         activeBeatId = currentBeat.id
         beatEnteredMs = now
-        beatFlashFired = false
-        beatSoundFired = false
-
-        if (currentBeat.soundCue && currentBeat.soundCue !== "impact" && scrollDir > 0) {
-          beatSoundFired = true
-          fireBeatSound(currentBeat.soundCue)
-        }
       }
 
       const beatElapsedMs = now - beatEnteredMs
       const skipActive = now < skipUntilMs
 
-      const effectiveMinDwell = skipActive
-        ? 0
-        : relaxedPacing
+      const diff = targetFrame - shownFrame
+      const gap = Math.abs(diff)
+      const inSlowRevealBeat =
+        currentBeat.id === "legacy" || currentBeat.id === "hyperjump"
+
+      // Pre-Part-2 easing damping: ~0.10 in legacy & hyperjump (scaled up gently on very large flick gaps so sync holds),
+      // and exact pre-Part-2 formula everywhere else
+      let factor: number
+      if (window.scrollY < 16) {
+        factor = 0.18
+      } else if (inSlowRevealBeat && gap < 22) {
+        factor = 0.10
+      } else {
+        factor = Math.min(0.28, 0.11 + (gap / count) * 1.8)
+      }
+
+      let stepDelta = diff * factor
+      let limiterState: LimiterState = skipActive ? "SKIPPED" : "FREE"
+
+      if (!introActive && !skipActive && limiterMode === "lag-clamped") {
+        // Optional lag-clamped limiter path: applies maxFrameRate & minDwellMs,
+        // but NEVER lets displayedFrame trail targetFrame by more than maxLagFrames (10 desktop / 8 phones)
+        const effectiveMinDwell = relaxedPacing
           ? Math.round(currentBeat.minDwellMs * 0.35)
           : isTouchOrMobile
             ? Math.round(currentBeat.minDwellMs * 0.85)
             : currentBeat.minDwellMs
-
-      const effectiveMaxFps = skipActive
-        ? 240
-        : relaxedPacing
+        const effectiveMaxFps = relaxedPacing
           ? Math.max(currentBeat.maxFrameRate, 36)
           : currentBeat.maxFrameRate
-
-      if (
-        !beatFlashFired &&
-        currentBeat.flashAtMs !== undefined &&
-        beatElapsedMs >= currentBeat.flashAtMs &&
-        scrollDir > 0
-      ) {
-        beatFlashFired = true
-        fireBeatFlashAndImpact(currentBeat)
-        if (currentBeat.soundCue === "impact" && !beatSoundFired) {
-          beatSoundFired = true
-          fireBeatSound("impact")
-        }
-      }
-
-      const diff = targetFrame - shownFrame
-      const gap = Math.abs(diff)
-      const factor = window.scrollY < 16 ? 0.18 : Math.min(0.28, 0.11 + (gap / count) * 1.8)
-      let stepDelta = diff * factor
-      let limiterState: LimiterState = skipActive ? "SKIPPED" : "FREE"
-
-      if (!introActive && !skipActive) {
-        if (isTouchOrMobile) {
-          const maxPhoneJump = 2.2
-          if (Math.abs(stepDelta) > maxPhoneJump) {
-            stepDelta = Math.sign(stepDelta) * maxPhoneJump
-            if (stepDelta > 0) limiterState = "RATE_CAPPED"
-          }
-        }
 
         if (stepDelta > 0) {
           const maxStepForBeat = effectiveMaxFps * dtSec
@@ -678,11 +771,27 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
             limiterState = "DWELL_HOLD"
           }
         }
+
+        // Hard Sync Invariant clamp in BOTH directions (fast flicks & scrolling back up)
+        const candidate = shownFrame + stepDelta
+        if (targetFrame - candidate > maxLagFrames) {
+          stepDelta = targetFrame - maxLagFrames - shownFrame
+          limiterState = "LAG_CLAMPED"
+        } else if (candidate - targetFrame > maxLagFrames) {
+          stepDelta = targetFrame + maxLagFrames - shownFrame
+          limiterState = "LAG_CLAMPED"
+        }
       }
 
+      const prevFrame = shownFrame
       shownFrame = clamp(shownFrame + stepDelta, 0, count - 1)
       if (limiterState === "FREE" && Math.abs(targetFrame - shownFrame) < 0.03) {
         shownFrame = targetFrame
+      }
+
+      // Fire crossing-based beat effects (works identically in 'off' and 'lag-clamped' modes, even on 4000px/s flicks)
+      if (ignitedRef.current && !introActive) {
+        processCrossedBeatEffects(prevFrame, shownFrame, now)
       }
 
       const nextBeat = getBeatForFrame(shownFrame)
@@ -690,25 +799,25 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         currentBeat = nextBeat
         activeBeatId = nextBeat.id
         beatEnteredMs = now
-        beatFlashFired = false
-        beatSoundFired = false
-        if (nextBeat.soundCue && nextBeat.soundCue !== "impact" && scrollDir > 0) {
-          beatSoundFired = true
-          fireBeatSound(nextBeat.soundCue)
-        }
       }
 
       const velocity = Math.abs(shownFrame - prevShown)
       prevShown = shownFrame
 
       const index = quantizeIndex(shownFrame)
-      const holdingDwell =
-        limiterState === "DWELL_HOLD" ||
-        (currentBeat.flashAtMs !== undefined && !beatFlashFired && scrollDir > 0)
+      const holdingDwell = limiterMode === "lag-clamped" && limiterState === "DWELL_HOLD"
 
-      if (index !== drawn || needsDraw || holdingDwell) {
+      if (index !== drawn || needsDraw || holdingDwell || mismatchStartMs !== null) {
         if (index !== drawn || needsDraw) draw()
-        updateTelemetry(shownFrame, velocity, currentBeat, now - beatEnteredMs, limiterState)
+        updateTelemetry(
+          shownFrame,
+          velocity,
+          currentBeat,
+          now - beatEnteredMs,
+          limiterMode,
+          limiterState,
+          now,
+        )
       }
       if (ignitedRef.current && index !== requested) {
         requested = index
@@ -760,12 +869,10 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    // Defer layout reads into rAF so initial React mount incurs zero forced synchronous reflow
     const initRaf = requestAnimationFrame(() => {
       if (cancelled) return
       sizeCanvas(true)
       measureSegments()
-      // Decode only frame 0 before ENTER so we never compete with SiteLoader; full worker starts on ignite
       decodeHere(0)
       if (ignitedRef.current) {
         requested = 0

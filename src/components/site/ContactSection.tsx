@@ -1,10 +1,12 @@
 import { ArrowUpRight, Instagram, Ticket } from "lucide-react"
 import { COMMITTEE, FESTIVAL, FOOTER_LINKS } from "@/content/algorhythm"
+import { useFilmReady } from "@/lib/useFilmReady"
 import { useSiteExperience } from "@/lib/factionContext"
 import { spaceAudio } from "@/lib/audio"
 
 export function ContactSection() {
   const { openPassModal, openRegisterSheet } = useSiteExperience()
+  const filmReadyRef = useFilmReady<HTMLDivElement>(412, 423)
 
   return (
     <section
@@ -13,7 +15,10 @@ export function ContactSection() {
       data-frame-end="423"
       className="cv-section mobile-section-safe relative flex min-h-[100svh] flex-col items-center justify-center px-5 pb-24 pt-32 text-center sm:px-10"
     >
-      <div className="local-text-scrim relative z-10 mx-auto max-w-3xl">
+      <div
+        ref={filmReadyRef}
+        className="local-text-scrim relative z-10 mx-auto max-w-3xl will-change-[transform,opacity]"
+      >
         <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.32em]">
           Final Call · {FESTIVAL.dateLabel} · {FESTIVAL.startTime} {FESTIVAL.timeZone}
         </span>
@@ -22,12 +27,11 @@ export function ContactSection() {
           Claim your seat in <strong className="font-bold text-white">orbit</strong>.
         </h2>
 
-        <p className="font-cinema cinema-legible mx-auto mt-5 max-w-[44ch] text-[15px] font-normal leading-relaxed text-starlight/90 md:text-[18px]">
+        <p className="font-cinema cinema-legible mx-auto mt-5 max-w-[44ch] text-[16px] font-normal leading-relaxed text-starlight/90 md:text-[18px]">
           Choose your arena and lock your entry, then mint your personalized Crew Boarding Pass.
         </p>
 
         <div className="mt-9 flex flex-wrap items-center justify-center gap-6 sm:mt-10 sm:gap-8">
-          {/* Primary Solid Bone-White CTA -> opens Registration Chooser Sheet */}
           <button
             type="button"
             data-magnetic
@@ -41,7 +45,6 @@ export function ContactSection() {
             <ArrowUpRight className="h-4 w-4" />
           </button>
 
-          {/* Secondary Boarding Pass Action */}
           <button
             type="button"
             onClick={() => {
