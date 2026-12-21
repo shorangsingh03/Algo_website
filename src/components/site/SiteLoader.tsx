@@ -33,7 +33,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   const [ready, setReady] = useState(false)
   const [phase, setPhase] = useState<"loading" | "igniting" | "gone">("loading")
   const [isTouchOrMobile, setIsTouchOrMobile] = useState<boolean>(() => detectTouch())
-  // Read returning-visitor state once on mount (before we mark sessionStorage after reveal starts)
   const [isReturning] = useState<boolean>(() => readIntroSeen())
 
   useLayoutEffect(() => {
@@ -53,14 +52,15 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   useEffect(() => {
     void spaceAudio.preloadFirstCue()
 
+    // Preload ONLY the opening priority frames before ENTER so network reaches idle cleanly
+    // (FrameBackdrop's Web Worker prefetches remaining frames on demand during scroll).
     const set = activeSet(liteMode)
     const step = liteMode ? 2 : 1
     const priorityIndices: number[] = []
-    const idleIndices: number[] = []
+    const limit = Math.min(READY_AFTER, set.count)
 
-    for (let i = 0; i < set.count; i += step) {
-      if (i < READY_AFTER) priorityIndices.push(i)
-      else idleIndices.push(i)
+    for (let i = 0; i < limit; i += step) {
+      priorityIndices.push(i)
     }
 
     const openTarget = Math.max(1, priorityIndices.length)
@@ -75,41 +75,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
     let active = 0
     let markedReady = false
 
-    const startIdleStream = () => {
-      let iCursor = 0
-      const schedule =
-        typeof window.requestIdleCallback === "function"
-          ? (cb: () => void) => window.requestIdleCallback(cb, { timeout: 1800 })
-          : (cb: () => void) => window.setTimeout(cb, 140)
-
-      const pumpIdle = () => {
-        if (cancelled || iCursor >= idleIndices.length) return
-        if (document.hidden) {
-          schedule(pumpIdle)
-          return
-        }
-        const chunk = idleIndices.slice(iCursor, iCursor + 4)
-        iCursor += 4
-        void Promise.all(
-          chunk.map((idx) =>
-            fetch(frameUrl(set, idx), { priority: "low" } as RequestInit)
-              .then((r) => (r.ok ? r.blob() : null))
-              .catch(() => null),
-          ),
-        ).then(() => {
-          if (!cancelled && iCursor < idleIndices.length) schedule(pumpIdle)
-        })
-      }
-
-      schedule(pumpIdle)
-    }
-
     const markReady = () => {
       if (markedReady || cancelled) return
       markedReady = true
       setProgress(1)
       setReady(true)
-      startIdleStream()
     }
 
     const pumpPriority = () => {
@@ -151,7 +121,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
     document.documentElement.style.overflow = ""
     setPhase("igniting")
 
-    // Mark sessionStorage after FrameBackdrop & SiteHero have read initial returning state
     window.setTimeout(() => {
       try {
         window.sessionStorage.setItem(INTRO_SEEN_KEY, "1")
