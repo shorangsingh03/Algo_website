@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 import { GALLERY } from "@/content/algorhythm"
 import { RUNWAY_HEIGHTS } from "@/config/beats"
@@ -10,7 +10,12 @@ const GalleryLightbox = lazy(() => import("@/components/site/GalleryLightbox"))
 
 export default function GallerySection() {
   const { liteMode } = useSiteExperience()
-  const filmReadyRef = useFilmReady<HTMLDivElement>(352, 374)
+  const filmReadyRef = useFilmReady<HTMLDivElement>(352, 374, 4, {
+    groupId: "gallery",
+    zone: "top",
+    mobileZone: "top",
+    parallax: false,
+  })
   const trackWrapRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
   const touchTorchRef = useRef<HTMLDivElement>(null)
@@ -62,28 +67,32 @@ export default function GallerySection() {
       className="cv-section mobile-section-safe relative min-h-[155svh] md:min-h-[var(--runway-h)]"
       style={{ ["--runway-h" as string]: RUNWAY_HEIGHTS.gallery }}
     >
-      <div className="sticky top-0 flex min-h-[100svh] flex-col justify-center pb-16 pt-28">
+      <div className="section-nav-safe sticky top-0 flex min-h-[100svh] flex-col justify-center pb-16">
         <div ref={filmReadyRef} className="w-full will-change-[transform,opacity]">
           <div className="relative z-10 mx-auto w-full max-w-[1360px] px-5 sm:px-10 lg:px-16">
             <div className="local-text-scrim mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-starlight/[0.18] pb-5">
               <div>
-                <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
+                <span className="reveal-row font-mono-hud block text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
                   V · Archive
                 </span>
                 <h2 className="mobile-headline font-cinema cinema-legible mt-2 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
-                  From the <strong className="font-bold text-white">arena</strong> floor.
+                  <span className="reveal-line-clip">
+                    <span className="reveal-line" style={{ "--stagger-i": 0 } as CSSProperties}>
+                      From the <strong className="font-bold text-white">arena</strong> floor.
+                    </span>
+                  </span>
                 </h2>
               </div>
 
               <div className="flex items-center gap-3">
-                <span className="font-mono-hud hidden text-xs uppercase tracking-[0.2em] text-starlight/80 sm:inline">
+                <span className="font-mono-hud cinema-legible hidden text-xs uppercase tracking-[0.2em] text-starlight/85 sm:inline">
                   20 Frames · Swipe or click
                 </span>
                 <button
                   type="button"
                   onClick={() => scrollTrack(-1)}
                   aria-label="Scroll gallery left"
-                  className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+                  className="inline-flex h-11 w-11 items-center justify-center border border-starlight/35 bg-[#050505]/55 text-starlight transition hover:border-stellar hover:text-stellar"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -91,7 +100,7 @@ export default function GallerySection() {
                   type="button"
                   onClick={() => scrollTrack(1)}
                   aria-label="Scroll gallery right"
-                  className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+                  className="inline-flex h-11 w-11 items-center justify-center border border-starlight/35 bg-[#050505]/55 text-starlight transition hover:border-stellar hover:text-stellar"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -109,7 +118,7 @@ export default function GallerySection() {
             }}
             onPointerUp={hideTouchTorch}
             onPointerCancel={hideTouchTorch}
-            className="relative z-10"
+            className="reveal-body relative z-10"
           >
             {!liteMode && (
               <div
@@ -175,7 +184,6 @@ export default function GallerySection() {
         </div>
       </div>
 
-      {/* Lightbox mounted outside filmReadyRef */}
       {openIndex !== null && (
         <Suspense fallback={null}>
           <GalleryLightbox openIndex={openIndex} onClose={close} onStep={step} />

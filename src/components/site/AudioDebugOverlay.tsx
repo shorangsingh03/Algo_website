@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import { Check, Copy, Play, RotateCcw, Square, X } from "lucide-react"
 import {
   exportBeatsTs,
+  getBeatById,
   getBeatLimiterMode,
   getBeats,
   resetBeats,
@@ -10,7 +11,8 @@ import {
   type BeatConfig,
   type BeatLimiterMode,
 } from "@/config/beats"
-import { getLatestFrameTelemetry, type FrameTelemetry } from "@/lib/frames"
+import { getLatestFrameTelemetry, isPortraitViewport, type FrameTelemetry } from "@/lib/frames"
+import { estimateContrastRatio, scrimFor } from "@/lib/frameLuma"
 import { spaceAudio, type AudioDebugSnapshot, type CueId } from "@/lib/audio"
 
 type TunerTab = "sync" | "beats" | "audio"
@@ -23,6 +25,10 @@ interface SimReport {
   maxLagFrames: number
   maxLagSeconds: number
   outOfSyncEvents: number
+  navClippedBlocks: number
+  overlappingTextGroups: number
+  minScrimAlpha: number
+  minContrastRatio: number
   secondsPerBeat: Record<string, number>
 }
 
@@ -37,7 +43,6 @@ export default function AudioDebugOverlay() {
   const [audioSnap, setAudioSnap] = useState<AudioDebugSnapshot>(() => spaceAudio.getDebugSnapshot())
   const [copiedWhat, setCopiedWhat] = useState<string | null>(null)
 
-  // Scroll simulator state
   const [simSpeed, setSimSpeed] = useState<number | null>(null)
   const [simProgress, setSimProgress] = useState(0)
   const [simReport, setSimReport] = useState<SimReport | null>(null)
@@ -99,11 +104,17 @@ export default function AudioDebugOverlay() {
     let maxLagSeconds = 0
     let outOfSyncEvents = 0
     let wasOutOfSync = false
+    let navClippedBlocks = 0
+    let overlappingTextGroups = 0
+    let minScrimAlpha = 1
+    let minContrastRatio = 21
 
+    const headerEl = document.querySelector("header")
     const startedAt = performance.now()
     let prevMs = startedAt
     let scrollY = 0
     let settleTicks = 0
+    let sampleCounter = 0
 
     const step = (now: number) => {
       const dtSec = Math.min(0.06, Math.max(0.004, (now - prevMs) / 1000))
@@ -133,6 +144,40 @@ export default function AudioDebugOverlay() {
         wasOutOfSync = false
       }
 
+      // Sample DOM nav-clipping, overlapping text groups, scrim alpha & contrast every 4th rAF
+      sampleCounter++
+      if (sampleCounter % 4 === 0) {
+        const navBottom = headerEl ? headerEl.getBoundingClientRect().bottom : 64
+        const visibleGroups = Array.from(
+          document.querySelectorAll<HTMLElement>('[data-film-ready="true"]'),
+        )
+        if (visibleGroups.length > 1) {
+          overlappingTextGroups = Math.max(overlappingTextGroups, visibleGroups.length - 1)
+        }
+        for (let i = 0; i < visibleGroups.length; i++) {
+          const g = visibleGroups[i]
+          const op = parseFloat(window.getComputedStyle(g).opacity || "0")
+          if (op < 0.5) continue
+          const heading = g.querySelector<HTMLElement>("h1, h2")
+          if (heading) {
+            const rect = heading.getBoundingClientRect()
+            if (rect.height > 0 && rect.bottom > 0 && rect.top < navBottom - 2 && rect.top > -rect.height) {
+              navClippedBlocks++
+            }
+          }
+          const scVal = parseFloat(g.style.getPropertyValue("--scrim-a") || "0.48")
+          if (!Number.isNaN(scVal) && scVal < minScrimAlpha) minScrimAlpha = scVal
+        }
+
+        const beat = getBeatById(t.beatId)
+        const portrait = isPortraitViewport()
+        const zone = beat ? (portrait ? beat.mobileSafeZone : beat.safeZone) : "center"
+        const scrimA = scrimFor(t.displayedFrame, zone, portrait ? "portrait" : "landscape")
+        if (scrimA < minScrimAlpha) minScrimAlpha = scrimA
+        const cr = estimateContrastRatio(t.displayedFrame, zone, portrait ? "portrait" : "landscape")
+        if (cr < minContrastRatio) minContrastRatio = cr
+      }
+
       if (scrollY >= maxScroll && settleTicks >= 18) {
         simRafRef.current = 0
         setSimSpeed(null)
@@ -145,6 +190,10 @@ export default function AudioDebugOverlay() {
           maxLagFrames,
           maxLagSeconds,
           outOfSyncEvents,
+          navClippedBlocks,
+          overlappingTextGroups,
+          minScrimAlpha: Number(minScrimAlpha.toFixed(3)),
+          minContrastRatio: Number(minContrastRatio.toFixed(2)),
           secondsPerBeat,
         })
         return
@@ -199,13 +248,18 @@ export default function AudioDebugOverlay() {
           ? "text-[#8EC8FF]"
           : "text-starlight/85"
 
+  const curBeatCfg = getBeatById(telemetry.beatId)
+  const curPortrait = isPortraitViewport()
+  const curZone = curBeatCfg ? (curPortrait ? curBeatCfg.mobileSafeZone : curBeatCfg.safeZone) : "center"
+  const curScrim = scrimFor(telemetry.displayedFrame, curZone, curPortrait ? "portrait" : "landscape")
+  const curContrast = estimateContrastRatio(telemetry.displayedFrame, curZone, curPortrait ? "portrait" : "landscape")
+
   return (
     <aside
       role="dialog"
       aria-label="Sync, Beat & Audio Debug Tuner"
       className="font-mono-hud fixed bottom-5 left-5 z-[95] max-h-[82dvh] w-[min(430px,calc(100vw-2.5rem))] overflow-y-auto border border-starlight/25 bg-[#050505]/96 p-4 text-[11px] text-starlight shadow-2xl"
     >
-      {/* Header + Tabs */}
       <div className="flex items-center justify-between gap-2 border-b border-starlight/[0.16] pb-2.5">
         <div className="flex items-center gap-3">
           {(["sync", "beats", "audio"] as TunerTab[]).map((k) => (
@@ -238,7 +292,6 @@ export default function AudioDebugOverlay() {
 
       {tab === "sync" ? (
         <>
-          {/* Sync Status Banner */}
           <div className="mt-3 flex items-center justify-between border-b border-starlight/[0.16] pb-3">
             <span className="uppercase tracking-[0.16em] text-starlight/70">Sync Invariant</span>
             {telemetry.outOfSync ? (
@@ -258,7 +311,6 @@ export default function AudioDebugOverlay() {
             )}
           </div>
 
-          {/* Live Sync Telemetry */}
           <dl className="mt-3 space-y-1.5 border-b border-starlight/[0.16] pb-3">
             <div className="flex justify-between gap-2">
               <dt className="text-starlight/60">Displayed / Target Frame</dt>
@@ -275,13 +327,15 @@ export default function AudioDebugOverlay() {
               </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-starlight/60">Active Section (Scroll)</dt>
-              <dd className="text-white">{telemetry.activeSectionId}</dd>
+              <dt className="text-starlight/60">Active / Footage Section</dt>
+              <dd className={sectionsMatch ? "text-emerald-300" : "text-stellar"}>
+                {telemetry.activeSectionId} / {telemetry.footageSectionId}
+              </dd>
             </div>
             <div className="flex justify-between gap-2">
-              <dt className="text-starlight/60">Footage Section (Film)</dt>
-              <dd className={sectionsMatch ? "text-emerald-300" : "text-stellar"}>
-                {telemetry.footageSectionId}
+              <dt className="text-starlight/60">Zone Scrim / Contrast</dt>
+              <dd>
+                {curZone} · a={curScrim.toFixed(2)} · {curContrast}:1
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2 pt-1">
@@ -305,7 +359,6 @@ export default function AudioDebugOverlay() {
             </div>
           </dl>
 
-          {/* Simulate Scroll Controls */}
           <div className="mt-3">
             <div className="mb-2 flex items-center justify-between">
               <span className="uppercase tracking-[0.16em] text-starlight/75">Simulate Scroll</span>
@@ -354,7 +407,6 @@ export default function AudioDebugOverlay() {
               </div>
             )}
 
-            {/* Copyable JSON Report */}
             {simReport && (
               <div className="mt-3 border border-starlight/20 bg-[#0b0b0e] p-2.5">
                 <div className="flex items-center justify-between gap-2 pb-1.5">
@@ -371,7 +423,7 @@ export default function AudioDebugOverlay() {
                   </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 border-y border-starlight/15 py-1.5 text-[10px]">
+                <div className="grid grid-cols-2 gap-1.5 border-y border-starlight/15 py-1.5 text-[10px]">
                   <div>
                     Max Lag:{" "}
                     <strong className="text-white">
@@ -385,6 +437,28 @@ export default function AudioDebugOverlay() {
                     >
                       {simReport.outOfSyncEvents}
                     </strong>
+                  </div>
+                  <div>
+                    Nav Clips:{" "}
+                    <strong
+                      className={simReport.navClippedBlocks === 0 ? "text-emerald-300" : "text-[#ff6b6b]"}
+                    >
+                      {simReport.navClippedBlocks}
+                    </strong>
+                  </div>
+                  <div>
+                    Overlaps:{" "}
+                    <strong
+                      className={simReport.overlappingTextGroups === 0 ? "text-emerald-300" : "text-[#ff6b6b]"}
+                    >
+                      {simReport.overlappingTextGroups}
+                    </strong>
+                  </div>
+                  <div>
+                    Min Scrim: <strong className="text-white">{simReport.minScrimAlpha}</strong>
+                  </div>
+                  <div>
+                    Min Contrast: <strong className="text-emerald-300">{simReport.minContrastRatio}:1</strong>
                   </div>
                 </div>
 

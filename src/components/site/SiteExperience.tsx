@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react"
 import { RUNWAY_HEIGHTS } from "@/config/beats"
+import { getMotionScale } from "@/config/motion"
 import { useSiteExperience } from "@/lib/factionContext"
 import { useDesktopSmoothScroll } from "@/lib/smoothScroll"
 import CinemaEffects from "@/components/site/CinemaEffects"
@@ -33,6 +34,19 @@ export default function SiteExperience({
 
   useDesktopSmoothScroll(ignited && !liteMode)
 
+  // Keep CSS --motion-scale synced with desktop (1.0), phone (0.85), and lite/reduced (0.35)
+  useEffect(() => {
+    const syncScale = () => {
+      document.documentElement.style.setProperty(
+        "--motion-scale",
+        String(getMotionScale(liteMode)),
+      )
+    }
+    syncScale()
+    window.addEventListener("resize", syncScale, { passive: true })
+    return () => window.removeEventListener("resize", syncScale)
+  }, [liteMode])
+
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       window.dispatchEvent(new Event("resize"))
@@ -49,7 +63,7 @@ export default function SiteExperience({
         <SiteHero ignited={ignited} />
         <AboutSection />
 
-        {/* Plunge 250svh (4.5s, no text) + "Where gravity bends light" 110svh (2s) inside #horizon-dive */}
+        {/* Plunge 250svh (4.5s, no text) + "Where gravity bends light" 110svh (2s, safeZone bottom) */}
         <div id="horizon-dive">
           <SceneInterlude
             frameStart={112}
@@ -72,7 +86,7 @@ export default function SiteExperience({
           />
         </div>
 
-        {/* Legacy 280svh (5s) + Hyperjump 170svh (3s) = 450svh total on desktop */}
+        {/* Legacy 280svh (5s, clock-driven) + Hyperjump 170svh (3s) = 450svh */}
         <LegacyInterlude
           id="legacy-bridge"
           frameStart={142}
@@ -83,7 +97,7 @@ export default function SiteExperience({
 
         <FactionsSection />
 
-        {/* Observation Window: 195svh (3.5s) */}
+        {/* Observation Window: 195svh (3.5s, top-left clear sky on desktop, top third on phone) */}
         <SceneInterlude
           id="window-view"
           beatId="window"
@@ -91,8 +105,6 @@ export default function SiteExperience({
           frameEnd={252}
           runwayHeight={RUNWAY_HEIGHTS.window}
           numeral="IV"
-          mobilePosition="top"
-          desktopPosition="top-left"
           statement={
             <>
               Eight arenas wait beyond the <strong className="font-bold text-white">glass</strong>.

@@ -1,6 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react"
-import { getBeatById } from "@/config/beats"
-import { getLatestFrameTelemetry, subscribeFrameTelemetry } from "@/lib/frames"
+import { type ReactNode } from "react"
+import { getBeatById, type SafeZone } from "@/config/beats"
+import { useFilmReady } from "@/lib/useFilmReady"
 
 interface SceneInterludeProps {
   id?: string
@@ -14,17 +14,91 @@ interface SceneInterludeProps {
   desktopPosition?: "center" | "top-left"
 }
 
-const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+function resolveZoneClasses(zone: SafeZone, isDesktop: boolean): string {
+  if (!isDesktop) {
+    switch (zone) {
+      case "top":
+      case "top-left":
+        return "items-start justify-center pt-[calc(var(--nav-clear-top)+6svh)] text-center"
+      case "bottom":
+      case "bottom-left":
+        return "items-end justify-center pb-[calc(16svh+env(safe-area-inset-bottom,0px))] text-center"
+      default:
+        return "items-center justify-center pt-[var(--nav-clear-top)] text-center"
+    }
+  }
+  switch (zone) {
+    case "top-left":
+      return "md:items-start md:justify-start md:px-16 md:pt-[calc(var(--nav-clear-top)+8svh)] md:pb-0 md:text-left"
+    case "top":
+      return "md:items-start md:justify-center md:pt-[calc(var(--nav-clear-top)+6svh)] md:pb-0 md:text-center"
+    case "bottom":
+      return "md:items-end md:justify-center md:pt-[var(--nav-clear-top)] md:pb-[14svh] md:text-center"
+    case "bottom-left":
+      return "md:items-end md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-[14svh] md:text-left"
+    case "left":
+      return "md:items-center md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-0 md:text-left"
+    case "right":
+      return "md:items-center md:justify-end md:px-16 md:pt-[var(--nav-clear-top)] md:pb-0 md:text-right"
+    default:
+      return "md:items-center md:justify-center md:pt-[var(--nav-clear-top)] md:pb-0 md:text-center"
+  }
+}
 
-/** Smooth trapezoid envelope over [uiIn..uiOut]: fast fade in -> crisp full hold -> clean fade out */
-function envelope(frame: number, uiIn: number, uiOut: number): { opacity: number; t: number } {
-  const span = Math.max(0.5, uiOut - uiIn)
-  const t = (frame - uiIn) / span
-  if (t <= 0 || t >= 1) return { opacity: 0, t: clamp01(t) }
-  const fadeEdge = 0.16
-  if (t < fadeEdge) return { opacity: t / fadeEdge, t }
-  if (t > 1 - fadeEdge) return { opacity: (1 - t) / fadeEdge, t }
-  return { opacity: 1, t }
+function InterludeTextLayer({
+  beatId,
+  frameStart,
+  frameEnd,
+  numeral,
+  statement,
+  deskZone,
+  mobZone,
+}: {
+  beatId?: string
+  frameStart: number
+  frameEnd: number
+  numeral?: string
+  statement: ReactNode
+  deskZone: SafeZone
+  mobZone: SafeZone
+}) {
+  const beat = beatId ? getBeatById(beatId) : undefined
+  const uiIn = beat ? beat.uiIn : frameStart + 2
+  const uiOut = beat ? beat.uiOut : frameEnd - 2
+
+  const filmReadyRef = useFilmReady<HTMLDivElement>(uiIn, uiOut, 2, {
+    groupId: beatId ?? `interlude_${frameStart}_${frameEnd}`,
+    zone: deskZone,
+    mobileZone: mobZone,
+    parallax: true,
+  })
+
+  const alignItems =
+    deskZone === "top-left" || deskZone === "left" || deskZone === "bottom-left"
+      ? "items-center md:max-w-xl md:items-start"
+      : deskZone === "right"
+        ? "items-center md:max-w-xl md:items-end"
+        : "items-center md:max-w-4xl"
+
+  return (
+    <div
+      ref={filmReadyRef}
+      className="relative z-10 w-full max-w-[34ch] md:w-auto md:max-w-4xl will-change-[transform,opacity]"
+    >
+      <div className="motion-drift">
+        <div className={`local-text-scrim flex flex-col px-6 py-5 ${alignItems}`}>
+          {numeral && (
+            <span className="reveal-body font-mono-hud mb-4 text-[11px] uppercase tracking-[0.32em] text-stellar md:mb-5 md:text-xs">
+              {numeral}
+            </span>
+          )}
+          <div className="reveal-blur font-cinema cinema-legible text-[clamp(1.4rem,6.4vw,3.1rem)] font-extralight leading-[1.28] tracking-[-0.015em] text-starlight">
+            {statement}
+          </div>
+        </div>
+      </div>
+    </div>
+  )
 }
 
 export default function SceneInterlude({
@@ -35,41 +109,15 @@ export default function SceneInterlude({
   runwayHeight = "185svh",
   numeral,
   statement,
-  mobilePosition = "center",
-  desktopPosition = "center",
+  mobilePosition,
+  desktopPosition,
 }: SceneInterludeProps) {
-  const textRef = useRef<HTMLDivElement>(null)
+  const beat = beatId ? getBeatById(beatId) : undefined
+  const deskZone: SafeZone = desktopPosition ?? beat?.safeZone ?? "center"
+  const mobZone: SafeZone = mobilePosition ?? beat?.mobileSafeZone ?? "center"
 
-  useEffect(() => {
-    const el = textRef.current
-    if (!el || !statement) return
-
-    const applyForFrame = (displayedFrame: number) => {
-      const beat = beatId ? getBeatById(beatId) : undefined
-      const uiIn = beat ? beat.uiIn : frameStart + (frameEnd - frameStart) * 0.1
-      const uiOut = beat ? beat.uiOut : frameEnd - (frameEnd - frameStart) * 0.18
-
-      const { opacity, t } = envelope(displayedFrame, uiIn, uiOut)
-      const y = (1 - opacity) * (t < 0.5 ? 16 : -12)
-      const scale = 0.985 + t * 0.03
-
-      el.style.opacity = opacity.toFixed(3)
-      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
-    }
-
-    applyForFrame(getLatestFrameTelemetry().displayedFrame)
-    return subscribeFrameTelemetry(({ displayedFrame }) => applyForFrame(displayedFrame))
-  }, [beatId, frameStart, frameEnd, statement])
-
-  const mobileClasses =
-    mobilePosition === "top"
-      ? "items-start justify-center pt-[calc(18svh+env(safe-area-inset-top,0px))] text-center"
-      : "items-center justify-center text-center"
-
-  const desktopClasses =
-    desktopPosition === "top-left"
-      ? "md:items-start md:justify-start md:px-16 md:pt-[15svh] md:text-left"
-      : "md:items-center md:justify-center md:pt-0 md:text-center"
+  const mobileClasses = resolveZoneClasses(mobZone, false)
+  const desktopClasses = resolveZoneClasses(deskZone, true)
 
   return (
     <section
@@ -83,24 +131,15 @@ export default function SceneInterlude({
         className={`sticky top-0 flex h-[100svh] w-full overflow-hidden px-5 sm:px-6 ${mobileClasses} ${desktopClasses}`}
       >
         {statement && (
-          <div
-            ref={textRef}
-            style={{ opacity: 0 }}
-            className={`local-text-scrim relative z-10 flex max-w-[34ch] flex-col px-6 py-5 will-change-[transform,opacity] ${
-              desktopPosition === "top-left"
-                ? "items-center md:max-w-xl md:items-start"
-                : "items-center md:max-w-4xl"
-            }`}
-          >
-            {numeral && (
-              <span className="font-mono-hud mb-4 text-[11px] uppercase tracking-[0.32em] text-stellar md:mb-5 md:text-xs">
-                {numeral}
-              </span>
-            )}
-            <div className="font-cinema cinema-legible text-[clamp(1.4rem,6.4vw,3.1rem)] font-extralight leading-[1.28] tracking-[-0.015em] text-starlight">
-              {statement}
-            </div>
-          </div>
+          <InterludeTextLayer
+            beatId={beatId}
+            frameStart={frameStart}
+            frameEnd={frameEnd}
+            numeral={numeral}
+            statement={statement}
+            deskZone={deskZone}
+            mobZone={mobZone}
+          />
         )}
       </div>
     </section>

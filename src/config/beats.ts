@@ -1,14 +1,25 @@
-// SINGLE BEAT TIMING & SYNC CONTRACT — ALGORHYTHM 2027
+// SINGLE BEAT TIMING, SAFE-ZONE & SYNC CONTRACT — ALGORHYTHM 2027
 // Timing comes from scroll runway heights (RUNWAY_HEIGHTS), NOT from time-based throttling.
-// Switch BEAT_LIMITER_MODE between 'off' (default, pre-Part-2 smooth tracking) and 'lag-clamped'.
+// Every behaviour change sits behind a flag here so anything can be switched back cleanly.
 
 export type BeatSoundCue = "plunge" | "legacy" | "hyperjump" | "impact"
 export type BeatFlashKind = "hyperjump" | "factions" | "impact"
 export type BeatLimiterMode = "off" | "lag-clamped"
+export type SafeZone =
+  | "left"
+  | "right"
+  | "top"
+  | "bottom"
+  | "center"
+  | "top-left"
+  | "bottom-left"
 
 /** Feature flags (flip here to roll back any repair behaviour without touching components) */
 export const BEAT_LIMITER_MODE: BeatLimiterMode = "off"
 export const FILM_READY_GATING_ENABLED = true
+export const SINGLE_TEXT_LAYER_ENABLED = true
+export const ADAPTIVE_SCRIM_ENABLED = true
+export const NAV_CLEARANCE_ENABLED = true
 export const MAX_LAG_FRAMES_DESKTOP = 10
 export const MAX_LAG_FRAMES_MOBILE = 8
 export const BEAT_EFFECT_COOLDOWN_MS = 1500
@@ -35,6 +46,10 @@ export interface BeatConfig {
   sectionId: string
   startFrame: number
   endFrame: number
+  /** Clear dark safe zone on desktop footage */
+  safeZone: SafeZone
+  /** Portrait-aware safe zone on phone footage */
+  mobileSafeZone: SafeZone
   /** Minimum dwell time (ms) used ONLY when BEAT_LIMITER_MODE === 'lag-clamped' */
   minDwellMs: number
   /** Maximum displayed frame advance rate (fps) used ONLY when BEAT_LIMITER_MODE === 'lag-clamped' */
@@ -59,6 +74,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "top",
     startFrame: 0,
     endFrame: 72,
+    safeZone: "left",
+    mobileSafeZone: "bottom",
     minDwellMs: 0,
     maxFrameRate: 36,
     uiIn: 0,
@@ -70,6 +87,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "about",
     startFrame: 72,
     endFrame: 112,
+    safeZone: "left",
+    mobileSafeZone: "center",
     minDwellMs: 3600,
     maxFrameRate: 11,
     uiIn: 72,
@@ -81,6 +100,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "horizon-dive",
     startFrame: 112,
     endFrame: 130,
+    safeZone: "bottom",
+    mobileSafeZone: "bottom",
     minDwellMs: 4500,
     maxFrameRate: 4.5,
     soundCue: "plunge",
@@ -93,6 +114,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "horizon-dive",
     startFrame: 130,
     endFrame: 142,
+    safeZone: "bottom",
+    mobileSafeZone: "bottom",
     minDwellMs: 2000,
     maxFrameRate: 6.5,
     uiIn: 130,
@@ -104,11 +127,13 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "legacy-bridge",
     startFrame: 142,
     endFrame: 176,
+    safeZone: "top",
+    mobileSafeZone: "top",
     minDwellMs: 5000,
     maxFrameRate: 7.2,
     soundCue: "legacy",
-    uiIn: 150,
-    uiOut: 173,
+    uiIn: 142,
+    uiOut: 174,
   },
   {
     id: "hyperjump",
@@ -116,6 +141,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "legacy-bridge",
     startFrame: 176,
     endFrame: 198,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 3000,
     maxFrameRate: 7.8,
     flashFrame: 192,
@@ -132,6 +159,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "factions",
     startFrame: 198,
     endFrame: 218,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 4200,
     maxFrameRate: 6.5,
     flashFrame: 214,
@@ -139,7 +168,7 @@ export const INITIAL_BEATS: BeatConfig[] = [
     flashMs: 540,
     flashKind: "factions",
     uiIn: 198,
-    uiOut: 212,
+    uiOut: 213,
   },
   {
     id: "window",
@@ -147,10 +176,12 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "window-view",
     startFrame: 218,
     endFrame: 252,
+    safeZone: "top-left",
+    mobileSafeZone: "top",
     minDwellMs: 3500,
     maxFrameRate: 10,
-    uiIn: 223,
-    uiOut: 247,
+    uiIn: 222,
+    uiOut: 248,
   },
   {
     id: "poster_arc",
@@ -158,6 +189,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "events",
     startFrame: 252,
     endFrame: 294,
+    safeZone: "bottom",
+    mobileSafeZone: "bottom",
     minDwellMs: 0,
     maxFrameRate: 120,
     uiIn: 252,
@@ -169,6 +202,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "core-impact",
     startFrame: 294,
     endFrame: 324,
+    safeZone: "center",
+    mobileSafeZone: "top",
     minDwellMs: 4000,
     maxFrameRate: 7.8,
     flashFrame: 295,
@@ -185,6 +220,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "schedule",
     startFrame: 324,
     endFrame: 352,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 3500,
     maxFrameRate: 9,
     uiIn: 324,
@@ -196,6 +233,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "gallery",
     startFrame: 352,
     endFrame: 374,
+    safeZone: "top",
+    mobileSafeZone: "top",
     minDwellMs: 4000,
     maxFrameRate: 6,
     uiIn: 352,
@@ -207,6 +246,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "committee",
     startFrame: 374,
     endFrame: 398,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 5000,
     maxFrameRate: 5.5,
     uiIn: 374,
@@ -218,6 +259,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "faq",
     startFrame: 398,
     endFrame: 412,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 0,
     maxFrameRate: 120,
     uiIn: 398,
@@ -229,6 +272,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     sectionId: "contact",
     startFrame: 412,
     endFrame: 423,
+    safeZone: "center",
+    mobileSafeZone: "center",
     minDwellMs: 0,
     maxFrameRate: 120,
     uiIn: 412,
@@ -236,7 +281,6 @@ export const INITIAL_BEATS: BeatConfig[] = [
   },
 ]
 
-// Live mutable runtime state used by FrameBackdrop & the `~` Debug Overlay
 let liveBeats: BeatConfig[] = INITIAL_BEATS.map((b) => ({ ...b }))
 let liveLimiterMode: BeatLimiterMode = BEAT_LIMITER_MODE
 const beatChangeListeners = new Set<() => void>()
@@ -318,6 +362,8 @@ export function exportBeatsTs(): string {
         `    sectionId: ${JSON.stringify(b.sectionId)},`,
         `    startFrame: ${b.startFrame},`,
         `    endFrame: ${b.endFrame},`,
+        `    safeZone: ${JSON.stringify(b.safeZone)},`,
+        `    mobileSafeZone: ${JSON.stringify(b.mobileSafeZone)},`,
         `    minDwellMs: ${b.minDwellMs},`,
         `    maxFrameRate: ${b.maxFrameRate},`,
       ]
