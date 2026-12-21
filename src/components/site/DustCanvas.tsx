@@ -22,16 +22,24 @@ interface EmberParticle {
   life: number
 }
 
+// Four alpha buckets let us draw all dust particles in 4 batched paths instead of
+// 100+ individual fillStyle / beginPath / fill calls per frame.
+const BUCKET_ALPHA = [0.24, 0.36, 0.48, 0.58]
+const BUCKET_COUNT = BUCKET_ALPHA.length
+
 export default function DustCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneGradeRef = useRef<SceneGrade>(SCENE_GRADES.hero)
   const pointerNormRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
   const emberBurstUntilRef = useRef<number>(0)
   const emberPoolRef = useRef<EmberParticle[]>([])
+  const wakeRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     return subscribeFrameTelemetry(({ sceneGrade }) => {
+      if (sceneGrade.key === sceneGradeRef.current.key) return
       sceneGradeRef.current = sceneGrade
+      if (sceneGrade.dustActive) wakeRef.current?.()
     })
   }, [])
 
@@ -56,6 +64,7 @@ export default function DustCanvas() {
           life: 1,
         }
       })
+      wakeRef.current?.()
     })
   }, [])
 
@@ -68,8 +77,7 @@ export default function DustCanvas() {
     if (!canvas || !ctx) return
 
     let cancelled = false
-    let rafId = 0
-    let lastDrawMs = 0
+    let timerId: number | null = null
     let w = 0
     let h = 0
     let currentOpacity = 0
@@ -77,7 +85,9 @@ export default function DustCanvas() {
     const isMobile =
       window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
     const count = isMobile ? 56 : 108
-    const minFrameMs = isMobile ? 33 : 0
+    // Dust drifts slowly: 30fps timer pacing is visually identical to 60fps rAF and
+    // keeps the compositor/rAF queue completely idle while the ambient layer animates.
+    const FRAME_MS = 33
 
     const particles: DustParticle[] = Array.from({ length: count }, () => ({
       x: Math.random(),
@@ -89,6 +99,17 @@ export default function DustCanvas() {
       depth: 0.4 + Math.random() * 0.9,
     }))
 
+    // Sort by alpha bucket once so each bucket is a contiguous slice of the array.
+    const bucketOf = (alpha: number) =>
+      Math.max(0, Math.min(BUCKET_COUNT - 1, Math.floor(((alpha - 0.18) / 0.45) * BUCKET_COUNT)))
+    particles.sort((a, b) => bucketOf(a.alpha) - bucketOf(b.alpha))
+    const bucketEnds: number[] = []
+    let cursor = 0
+    for (let b = 0; b < BUCKET_COUNT; b++) {
+      while (cursor < particles.length && bucketOf(particles[cursor].alpha) <= b) cursor++
+      bucketEnds.push(cursor)
+    }
+
     const onMove = (e: PointerEvent) => {
       if (isMobile) return
       pointerNormRef.current.x = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2
@@ -96,7 +117,8 @@ export default function DustCanvas() {
     }
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5)
+      // Dust is a soft ambient layer — 1x backing store avoids 1.5x full-screen clears.
+      const dpr = 1
       w = Math.max(1, window.innerWidth)
       h = Math.max(1, window.innerHeight)
       canvas.width = Math.round(w * dpr)
@@ -106,18 +128,21 @@ export default function DustCanvas() {
 
     resize()
 
-    const tick = (now: number) => {
-      if (cancelled || document.hidden) {
-        rafId = 0
-        return
-      }
+    const schedule = () => {
+      if (cancelled || document.hidden || timerId !== null) return
+      timerId = window.setTimeout(tick, FRAME_MS)
+    }
 
-      if (minFrameMs === 0 || now - lastDrawMs >= minFrameMs) {
-        lastDrawMs = now
+    const tick = () => {
+      timerId = null
+      if (cancelled || document.hidden) return
+      const now = performance.now()
+      {
         const grade = sceneGradeRef.current
         const targetOp = grade.dustActive ? 1 : 0
-        currentOpacity += (targetOp - currentOpacity) * (isMobile ? 0.1 : 0.05)
+        currentOpacity += (targetOp - currentOpacity) * (isMobile ? 0.14 : 0.08)
 
+        const embersActive = now < emberBurstUntilRef.current && emberPoolRef.current.length > 0
         ctx.clearRect(0, 0, w, h)
 
         if (currentOpacity > 0.015) {
@@ -127,28 +152,36 @@ export default function DustCanvas() {
           const py = isMobile ? 0 : pointerNormRef.current.y * 10
           const rgb = grade.dustRgb
 
-          for (let i = 0; i < particles.length; i++) {
-            const p = particles[i]
-            p.x += p.vx * beatBoost
-            p.y += p.vy * beatBoost
-            if (p.y < -0.02) {
-              p.y = 1.02
-              p.x = Math.random()
-            }
-            if (p.x < -0.02) p.x = 1.02
-            if (p.x > 1.02) p.x = -0.02
+          let start = 0
+          for (let b = 0; b < BUCKET_COUNT; b++) {
+            const end = bucketEnds[b]
+            if (end > start) {
+              ctx.fillStyle = `rgba(${rgb}, ${(BUCKET_ALPHA[b] * currentOpacity).toFixed(3)})`
+              ctx.beginPath()
+              for (let i = start; i < end; i++) {
+                const p = particles[i]
+                p.x += p.vx * beatBoost
+                p.y += p.vy * beatBoost
+                if (p.y < -0.02) {
+                  p.y = 1.02
+                  p.x = Math.random()
+                }
+                if (p.x < -0.02) p.x = 1.02
+                if (p.x > 1.02) p.x = -0.02
 
-            const drawX = p.x * w - px * p.depth
-            const drawY = p.y * h - py * p.depth
-            ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * currentOpacity).toFixed(3)})`
-            ctx.beginPath()
-            ctx.arc(drawX, drawY, p.r, 0, Math.PI * 2)
-            ctx.fill()
+                const drawX = p.x * w - px * p.depth
+                const drawY = p.y * h - py * p.depth
+                ctx.moveTo(drawX + p.r, drawY)
+                ctx.arc(drawX, drawY, p.r, 0, Math.PI * 2)
+              }
+              ctx.fill()
+            }
+            start = end
           }
         }
 
-        // Draw active 2-second Impact embers
-        if (now < emberBurstUntilRef.current && emberPoolRef.current.length > 0) {
+        // Draw active 2-second Impact embers (batched into 2 paths)
+        if (embersActive) {
           const remaining = Math.max(0, (emberBurstUntilRef.current - now) / 2100)
           const embers = emberPoolRef.current
           for (let i = 0; i < embers.length; i++) {
@@ -157,47 +190,79 @@ export default function DustCanvas() {
             e.y += e.vy
             e.vx *= 0.985
             e.vy = e.vy * 0.985 - 0.00004
-            const a = Math.min(0.95, remaining * 1.15)
-            ctx.fillStyle = i % 3 === 0
-              ? `rgba(255, 240, 210, ${a.toFixed(3)})`
-              : `rgba(255, 148, 66, ${a.toFixed(3)})`
-            ctx.beginPath()
-            ctx.arc(e.x * w, e.y * h, e.r * (0.55 + remaining * 0.45), 0, Math.PI * 2)
-            ctx.fill()
           }
+          const a = Math.min(0.95, remaining * 1.15)
+          const radiusScale = 0.55 + remaining * 0.45
+
+          ctx.fillStyle = `rgba(255, 240, 210, ${a.toFixed(3)})`
+          ctx.beginPath()
+          for (let i = 0; i < embers.length; i += 3) {
+            const e = embers[i]
+            ctx.moveTo(e.x * w + e.r * radiusScale, e.y * h)
+            ctx.arc(e.x * w, e.y * h, e.r * radiusScale, 0, Math.PI * 2)
+          }
+          ctx.fill()
+
+          ctx.fillStyle = `rgba(255, 148, 66, ${a.toFixed(3)})`
+          ctx.beginPath()
+          for (let i = 0; i < embers.length; i++) {
+            if (i % 3 === 0) continue
+            const e = embers[i]
+            ctx.moveTo(e.x * w + e.r * radiusScale, e.y * h)
+            ctx.arc(e.x * w, e.y * h, e.r * radiusScale, 0, Math.PI * 2)
+          }
+          ctx.fill()
+        } else if (emberPoolRef.current.length > 0 && now >= emberBurstUntilRef.current) {
+          emberPoolRef.current = []
+        }
+
+        // Sleep completely while the scene has no dust and no ember burst.
+        if (targetOp === 0 && currentOpacity <= 0.015 && !embersActive) {
+          currentOpacity = 0
+          return
         }
       }
 
-      rafId = requestAnimationFrame(tick)
+      schedule()
     }
 
-    const start = () => {
-      if (!cancelled && !document.hidden && !rafId) {
-        rafId = requestAnimationFrame(tick)
+    const wake = () => {
+      if (!cancelled && !document.hidden && timerId === null) {
+        tick()
       }
     }
+    wakeRef.current = wake
 
     const onVisibility = () => {
       if (document.hidden) {
-        if (rafId) {
-          cancelAnimationFrame(rafId)
-          rafId = 0
+        if (timerId !== null) {
+          window.clearTimeout(timerId)
+          timerId = null
         }
       } else {
-        start()
+        wake()
       }
     }
 
+    const onResize = () => {
+      resize()
+      if (sceneGradeRef.current.dustActive || currentOpacity > 0.015) wake()
+    }
+
     window.addEventListener("pointermove", onMove, { passive: true })
-    window.addEventListener("resize", resize, { passive: true })
+    window.addEventListener("resize", onResize, { passive: true })
     document.addEventListener("visibilitychange", onVisibility)
-    start()
+    wake()
 
     return () => {
       cancelled = true
-      if (rafId) cancelAnimationFrame(rafId)
+      wakeRef.current = null
+      if (timerId !== null) {
+        window.clearTimeout(timerId)
+        timerId = null
+      }
       window.removeEventListener("pointermove", onMove)
-      window.removeEventListener("resize", resize)
+      window.removeEventListener("resize", onResize)
       document.removeEventListener("visibilitychange", onVisibility)
     }
   }, [])

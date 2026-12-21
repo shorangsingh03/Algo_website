@@ -93,6 +93,8 @@ class SpaceAudioEngine {
   private analyser: AnalyserNode | null = null
   private reverbConvolver: ConvolverNode | null = null
   private freqBins: Uint8Array<ArrayBuffer> | null = null
+  private swishBuffer: AudioBuffer | null = null
+  private preloadFirstCueTask: Promise<void> | null = null
 
   private cues: AudioCue[] = DEFAULT_CUES.map((c) => ({ ...c }))
   private cuesManifestLoaded = false
@@ -172,19 +174,23 @@ class SpaceAudioEngine {
     }
   }
 
-  async preloadFirstCue() {
-    if (typeof window === "undefined") return
-    await this.loadCuesManifest()
-    const first = this.getCue("singularity")
-    if (!first || this.rawCache.has(first.id)) return
-    try {
-      const res = await fetch(first.file)
-      if (res.ok) {
-        this.rawCache.set(first.id, await res.arrayBuffer())
+  preloadFirstCue(): Promise<void> {
+    if (typeof window === "undefined") return Promise.resolve()
+    if (this.preloadFirstCueTask) return this.preloadFirstCueTask
+    this.preloadFirstCueTask = (async () => {
+      await this.loadCuesManifest()
+      const first = this.getCue("singularity")
+      if (!first || this.rawCache.has(first.id)) return
+      try {
+        const res = await fetch(first.file)
+        if (res.ok) {
+          this.rawCache.set(first.id, await res.arrayBuffer())
+        }
+      } catch {
+        // handled seamlessly by fallback
       }
-    } catch {
-      // handled seamlessly by fallback
-    }
+    })()
+    return this.preloadFirstCueTask
   }
 
   private async loadCuesManifest() {
@@ -862,17 +868,21 @@ class SpaceAudioEngine {
   onUi(kind: "tick" | "swish" = "tick") {
     if (!this.ctx || !this.sfxBus) return
     if (kind === "swish") {
-      if (!this.canFireSfx("swish", 110)) return
+      if (!this.canFireSfx("swish", 180)) return
       const ctx = this.ctx
       const now = ctx.currentTime
-      const len = Math.floor(ctx.sampleRate * 0.16)
-      const buf = ctx.createBuffer(1, len, ctx.sampleRate)
-      const ch = buf.getChannelData(0)
-      for (let i = 0; i < len; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI)
+      // Reuse a single noise buffer — allocating + filling ~7k samples per swipe caused hitches.
+      if (!this.swishBuffer) {
+        const len = Math.floor(ctx.sampleRate * 0.16)
+        const buf = ctx.createBuffer(1, len, ctx.sampleRate)
+        const ch = buf.getChannelData(0)
+        for (let i = 0; i < len; i++) {
+          ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI)
+        }
+        this.swishBuffer = buf
       }
       const src = ctx.createBufferSource()
-      src.buffer = buf
+      src.buffer = this.swishBuffer
       const bp = ctx.createBiquadFilter()
       bp.type = "bandpass"
       bp.Q.value = 1.8
@@ -915,6 +925,7 @@ class SpaceAudioEngine {
   private startBeatLoop() {
     if (this.beatRaf || this.liteMode || !isCapableForBeat() || typeof window === "undefined") return
     this.lastBeatTickMs = performance.now()
+    let lastWrittenBeat = -1
 
     const tick = (now: number) => {
       if (!this.playing || this.muted || this.blocked || this.liteMode || document.hidden) {
@@ -922,7 +933,7 @@ class SpaceAudioEngine {
         return
       }
 
-      if (now - this.lastBeatWriteMs >= 33 && this.analyser && this.freqBins && this.ctx) {
+      if (now - this.lastBeatWriteMs >= 50 && this.analyser && this.freqBins && this.ctx) {
         const dt = Math.min(100, Math.max(16, now - this.lastBeatTickMs))
         this.lastBeatTickMs = now
         this.lastBeatWriteMs = now
@@ -939,7 +950,10 @@ class SpaceAudioEngine {
         const alpha = 1 - Math.exp(-dt / tau)
         this.smoothBeat += (rawLow - this.smoothBeat) * alpha
 
-        document.documentElement.style.setProperty("--beat", this.smoothBeat.toFixed(3))
+        if (Math.abs(this.smoothBeat - lastWrittenBeat) >= 0.002) {
+          lastWrittenBeat = this.smoothBeat
+          document.documentElement.style.setProperty("--beat", this.smoothBeat.toFixed(3))
+        }
 
         const bandAvg = (loHz: number, hiHz: number) => {
           const a = Math.max(0, Math.floor(loHz / binHz))

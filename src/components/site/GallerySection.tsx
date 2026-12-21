@@ -114,9 +114,8 @@ export default function GallerySection() {
               aria-hidden="true"
               className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
               style={{
-                mixBlendMode: "soft-light",
                 background:
-                  "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.24) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
+                  "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.14) 0%, rgba(var(--torch-rgb), 0.035) 46%, rgba(0,0,0,0) 100%)",
               }}
             />
           )}

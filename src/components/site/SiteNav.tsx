@@ -39,6 +39,8 @@ export default function SiteNav() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   const [pastIntroScroll, setPastIntroScroll] = useState(false)
+  const scrolledRef = useRef(false)
+  const pastIntroScrollRef = useRef(false)
   const [inHiddenSection, setInHiddenSection] = useState(false)
   const [sheetLocked, setSheetLocked] = useState(false)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
@@ -65,28 +67,50 @@ export default function SiteNav() {
       return
     }
 
-    let rafId = 0
-    let lastMs = 0
-    const tick = (now: number) => {
-      if (!document.hidden && now - lastMs >= 33) {
-        lastMs = now
-        const bands = spaceAudio.getEqBands()
-        for (let i = 0; i < 4; i++) {
-          const el = eqRefs.current[i]
-          if (el) el.style.transform = `scaleY(${bands[i].toFixed(3)})`
-        }
+    // EQ bars only update every 33ms, so a timer chain avoids a second 60fps rAF
+    // loop on top of the audio beat analyser.
+    let timerId: number | null = null
+    const tick = () => {
+      timerId = null
+      if (document.hidden) return
+      const bands = spaceAudio.getEqBands()
+      for (let i = 0; i < 4; i++) {
+        const el = eqRefs.current[i]
+        if (el) el.style.transform = `scaleY(${bands[i].toFixed(3)})`
       }
-      rafId = requestAnimationFrame(tick)
+      timerId = window.setTimeout(tick, 33)
     }
-    rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (timerId !== null) {
+          window.clearTimeout(timerId)
+          timerId = null
+        }
+      } else if (timerId === null) {
+        tick()
+      }
+    }
+    timerId = window.setTimeout(tick, 33)
+    document.addEventListener("visibilitychange", onVisibility)
+    return () => {
+      if (timerId !== null) window.clearTimeout(timerId)
+      document.removeEventListener("visibilitychange", onVisibility)
+    }
   }, [audioOn, liteMode])
 
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY
-      setScrolled(y > 48)
-      setPastIntroScroll(y > 140)
+      const nextScrolled = y > 48
+      if (nextScrolled !== scrolledRef.current) {
+        scrolledRef.current = nextScrolled
+        setScrolled(nextScrolled)
+      }
+      const nextPastIntro = y > 140
+      if (nextPastIntro !== pastIntroScrollRef.current) {
+        pastIntroScrollRef.current = nextPastIntro
+        setPastIntroScroll(nextPastIntro)
+      }
     }
     onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
@@ -133,8 +157,9 @@ export default function SiteNav() {
     }
     checkLock()
     const obs = new MutationObserver(checkLock)
+    // Only body style toggles scroll locks; observing <html> would re-fire on every
+    // --mx/--my/--beat CSS variable write from the cinematic layers.
     obs.observe(document.body, { attributes: true, attributeFilter: ["style"] })
-    obs.observe(document.documentElement, { attributes: true, attributeFilter: ["style"] })
     return () => obs.disconnect()
   }, [])
 

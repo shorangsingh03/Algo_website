@@ -21,6 +21,15 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 const clamp = (value: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, value))
 
+// Native source resolution of each frame set. The canvas backing store never needs
+// more pixels than the source frame, so on hi-DPI / 4K displays we cap DPR to save
+// fill-rate and memory without any visible sharpness loss.
+const NATIVE_FRAME_SIZE: Record<FrameSet["id"], [number, number]> = {
+  landscape: [1600, 900],
+  portrait: [720, 1280],
+  "portrait-lite": [540, 960],
+}
+
 interface AnchorSegment {
   top: number
   bottom: number
@@ -37,7 +46,7 @@ let ext = ""
 let count = 0
 
 const pump = () => {
-  while (active < 4 && queue.length > 0) {
+  while (active < 2 && queue.length > 0) {
     const index = queue.shift()
     if (inFlight.has(index)) continue
     inFlight.add(index)
@@ -106,7 +115,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const startPrefetchRef = useRef<(() => void) | null>(null)
 
   const [ready, setReady] = useState(false)
-  const [impactShakeKey, setImpactShakeKey] = useState(0)
+  const shakeRef = useRef<HTMLDivElement>(null)
   const [setId, setSetId] = useState<FrameSet["id"]>(() => activeSet(liteMode).id)
 
   useEffect(() => {
@@ -191,8 +200,18 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let beatFlashFired = false
     let beatSoundFired = false
     let skipUntilMs = 0
+    let lastTelemetryMs = 0
+    let lastTelemetryLimiter: LimiterState | null = null
+    let lastAudioSyncMs = 0
+    let prevTargetFrame = 0
+    let requestedStride = 0
 
     const frames = new Map<number, ImageBitmap>()
+    // Indices already handed to the worker/fallback but not yet stored. Prevents
+    // re-queuing the same frame on every rAF tick while the worker is still decoding.
+    const pendingRequests = new Map<number, number>()
+    const PENDING_TTL_MS = 2500
+    const maxCacheFrames = liteMode ? 18 : isTouchOrMobile ? 24 : 30
 
     let worker: Worker | null = null
     let workerUrl = ""
@@ -234,8 +253,12 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
           // ignore
         }
       }
+      pendingRequests.delete(index)
       frames.set(index, bitmap)
-      needsDraw = true
+      if (frames.size > maxCacheFrames + 2) evict(quantizeIndex(shownFrame))
+      // Only repaint when the arriving bitmap is what the canvas wants right now
+      // (or nothing has been drawn yet) — far-ahead prefetched frames shouldn't draw.
+      if (!lastDrawnBitmap || index === quantizeIndex(shownFrame)) needsDraw = true
       if (!firstFrame) {
         firstFrame = true
         setReady(true)
@@ -243,20 +266,42 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       wake()
     }
 
+    // Fallback decoder (used only when Workers are unavailable): serialized to 2
+    // concurrent fetches so a failed worker never floods the main thread.
+    const decodeQueue: number[] = []
+    const decodeQueued = new Set<number>()
+    let decodeActive = 0
+    const pumpDecodeHere = () => {
+      while (!cancelled && decodeActive < 2 && decodeQueue.length > 0) {
+        const index = decodeQueue.shift() as number
+        decodeActive++
+        void fetch(frameUrl(set, index))
+          .then((response) => {
+            if (!response.ok) return null
+            const ct = response.headers.get("content-type") || ""
+            if (ct && !ct.startsWith("image/")) return null
+            return response.blob()
+          })
+          .then(async (blob) => {
+            if (!blob || blob.size < 64 || cancelled) return
+            const bitmap = await createImageBitmap(blob)
+            store(index, bitmap)
+          })
+          .catch(() => {})
+          .then(() => {
+            decodeActive--
+            decodeQueued.delete(index)
+            pendingRequests.delete(index)
+            pumpDecodeHere()
+          })
+      }
+    }
     const decodeHere = (index: number) => {
-      void fetch(frameUrl(set, index))
-        .then((response) => {
-          if (!response.ok) return null
-          const ct = response.headers.get("content-type") || ""
-          if (ct && !ct.startsWith("image/")) return null
-          return response.blob()
-        })
-        .then(async (blob) => {
-          if (!blob || blob.size < 64 || cancelled) return
-          const bitmap = await createImageBitmap(blob)
-          store(index, bitmap)
-        })
-        .catch(() => {})
+      if (cancelled || frames.has(index) || decodeQueued.has(index)) return
+      decodeQueued.add(index)
+      pendingRequests.set(index, performance.now())
+      decodeQueue.push(index)
+      pumpDecodeHere()
     }
 
     const sizeCanvas = (force = false) => {
@@ -276,7 +321,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       lastCanvasCssW = cssW
       lastCanvasCssH = cssH
 
-      const dpr = Math.min(window.devicePixelRatio || 1, dprCap)
+      const [nativeW, nativeH] = NATIVE_FRAME_SIZE[set.id]
+      const dpr = Math.min(
+        window.devicePixelRatio || 1,
+        dprCap,
+        nativeW / cssW,
+        nativeH / cssH,
+      )
       const width = Math.max(1, Math.round(cssW * dpr))
       const height = Math.max(1, Math.round(cssH * dpr))
 
@@ -364,38 +415,66 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return { frame: segments[segments.length - 1].endFrame, introActive: false }
     }
 
+    // Adaptive frame stride: fast scrolls step through every 2nd/3rd frame to halve
+    // background decodes, snapping back to every frame as motion settles.
+    let frameStride = liteMode ? 2 : 1
     const quantizeIndex = (raw: number): number => {
       const clamped = clamp(Math.round(raw), 0, count - 1)
-      return liteMode ? clamped & ~1 : clamped
+      if (frameStride <= 1) return clamped
+      return clamp(Math.floor(clamped / frameStride) * frameStride, 0, count - 1)
     }
 
-    // Directional prefetch (+40 ahead, -15 behind) + permanent 8 keyframes — runs once ignited
+    // Directional prefetch (+ahead / -behind) + permanent keyframes — runs once ignited.
+    // Window and cache are sized so the whole window fits in cache (no evict/re-decode thrash).
+    let wantedSet = new Set<number>()
+    let lastPostedKey = ""
     const requestWindow = (center: number) => {
       if (!ignitedRef.current) return
-      const step = liteMode ? 2 : 1
-      const ahead = 40
-      const behind = 15
+      const step = Math.max(1, frameStride)
+      const ahead = liteMode ? 8 : isTouchOrMobile ? 10 : 14
+      const behind = liteMode ? 4 : isTouchOrMobile ? 4 : 5
       const wanted: Array<{ index: number; cost: number }> = []
       const seen = new Set<number>()
 
+      const nowMs = performance.now()
+      for (const [idx, ts] of pendingRequests) {
+        if (nowMs - ts > PENDING_TTL_MS) pendingRequests.delete(idx)
+      }
+
       for (const kf of keyframeSet) {
-        if (!frames.has(kf)) {
+        if (!frames.has(kf) && !pendingRequests.has(kf)) {
           seen.add(kf)
           wanted.push({ index: kf, cost: Math.abs(kf - center) * 0.5 })
         }
       }
 
-      for (let d = -behind; d <= ahead; d += step) {
-        const at = center + d * scrollDir
-        if (at < 0 || at >= count || frames.has(at) || seen.has(at)) continue
+      // Step in multiples of `step` from center so every requested index stays
+      // aligned with quantizeIndex() at the current stride.
+      const behindSteps = Math.ceil(behind / step)
+      const aheadSteps = Math.ceil(ahead / step)
+      for (let k = -behindSteps; k <= aheadSteps; k++) {
+        const dist = k * step
+        if (dist < -behind || dist > ahead) continue
+        const at = center + dist * scrollDir
+        if (at < 0 || at >= count || frames.has(at) || pendingRequests.has(at) || seen.has(at)) continue
         seen.add(at)
-        const cost = d < 0 ? -d * 2.5 : d
+        const cost = dist < 0 ? -dist * 2.5 : dist
         wanted.push({ index: at, cost })
       }
 
       wanted.sort((a, b) => a.cost - b.cost)
-      const list = wanted.slice(0, 48).map((item) => item.index)
-      if (list.length === 0) return
+      const list = wanted.slice(0, ahead + behind + 8).map((item) => item.index)
+      wantedSet = new Set<number>(list)
+      wantedSet.add(center)
+      if (list.length === 0) {
+        lastPostedKey = ""
+        return
+      }
+      for (const idx of list) pendingRequests.set(idx, nowMs)
+
+      const key = list.join(",")
+      if (key === lastPostedKey) return
+      lastPostedKey = key
 
       const w = ensureWorker()
       if (w) {
@@ -412,17 +491,23 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     startPrefetchRef.current = () => {
       requested = -1
+      lastPostedKey = ""
       requestWindow(quantizeIndex(shownFrame))
     }
 
     const evict = (center: number) => {
-      const maxTotal = liteMode ? 44 : 60
-      if (frames.size <= maxTotal) return
+      if (frames.size <= maxCacheFrames) return
       const evictable = [...frames.keys()]
         .filter((idx) => !keyframeSet.has(idx) && frames.get(idx) !== lastDrawnBitmap)
-        .sort((a, b) => Math.abs(b - center) - Math.abs(a - center))
+        .sort((a, b) => {
+          // Drop frames outside the active prefetch window first, then the farthest.
+          const aIn = wantedSet.has(a) ? 1 : 0
+          const bIn = wantedSet.has(b) ? 1 : 0
+          if (aIn !== bIn) return aIn - bIn
+          return Math.abs(b - center) - Math.abs(a - center)
+        })
 
-      const toDrop = frames.size - maxTotal
+      const toDrop = frames.size - maxCacheFrames
       for (let i = 0; i < Math.min(toDrop, evictable.length); i++) {
         const idx = evictable[i]
         const bmp = frames.get(idx)
@@ -531,7 +616,14 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       if (beat.id === "impact") {
         emitBeatEvent({ type: "impact" })
         if (!relaxedPacing) {
-          setImpactShakeKey((k) => k + 1)
+          // Re-trigger the shake on the wrapper without remounting the canvas
+          // (a remounted canvas loses its backing store + 2D context).
+          const el = shakeRef.current
+          if (el) {
+            el.classList.remove("impact-shake-6f")
+            void el.offsetWidth
+            el.classList.add("impact-shake-6f")
+          }
         }
       }
     }
@@ -588,7 +680,12 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         beatMaxFps: beat.maxFrameRate,
         limiterState,
       })
-      spaceAudio.syncScroll(idx, velocity)
+      // Audio param writes (filter cutoff / bus gains) don't need to run per frame.
+      const nowMs = performance.now()
+      if (nowMs - lastAudioSyncMs >= 90) {
+        lastAudioSyncMs = nowMs
+        spaceAudio.syncScroll(idx, velocity)
+      }
     }
 
     const tick = (now: number) => {
@@ -602,6 +699,17 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
       const { frame: nextTarget, introActive } = computeScrollFrame()
       targetFrame = nextTarget
+
+      // Speed-adaptive decode stride (never during the hero intro so it stays buttery).
+      const targetVelocityFps = Math.abs(nextTarget - prevTargetFrame) / dtSec
+      prevTargetFrame = nextTarget
+      const gapNow = Math.abs(nextTarget - shownFrame)
+      let nextStride = liteMode ? 2 : 1
+      if (!liteMode && !introActive) {
+        if (targetVelocityFps > 22 || gapNow > 28) nextStride = 2
+        if (targetVelocityFps > 48 || gapNow > 70) nextStride = 3
+      }
+      frameStride = nextStride
 
       let currentBeat = getBeatForFrame(shownFrame)
       if (currentBeat.id !== activeBeatId) {
@@ -627,11 +735,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
             ? Math.round(currentBeat.minDwellMs * 0.85)
             : currentBeat.minDwellMs
 
+      // Cap display progression to 36fps desktop / 30fps touch / 24fps relaxed so
+      // free-scroll beats (poster arc, FAQ) never trigger a decode every rAF tick.
       const effectiveMaxFps = skipActive
         ? 240
         : relaxedPacing
-          ? Math.max(currentBeat.maxFrameRate, 36)
-          : currentBeat.maxFrameRate
+          ? 30
+          : Math.min(currentBeat.maxFrameRate, isTouchOrMobile ? 30 : 36)
 
       if (
         !beatFlashFired &&
@@ -706,12 +816,22 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         limiterState === "DWELL_HOLD" ||
         (currentBeat.flashAtMs !== undefined && !beatFlashFired && scrollDir > 0)
 
-      if (index !== drawn || needsDraw || holdingDwell) {
-        if (index !== drawn || needsDraw) draw()
+      const frameChanged = index !== drawn || needsDraw
+      if (frameChanged) draw()
+      // Only notify subscribers on actual frame/limiter changes (or 10Hz while dwelling
+      // at a beat boundary for the debug tuner) instead of every rAF tick.
+      if (
+        frameChanged ||
+        limiterState !== lastTelemetryLimiter ||
+        (holdingDwell && now - lastTelemetryMs >= 100)
+      ) {
+        lastTelemetryLimiter = limiterState
+        lastTelemetryMs = now
         updateTelemetry(shownFrame, velocity, currentBeat, now - beatEnteredMs, limiterState)
       }
-      if (ignitedRef.current && index !== requested) {
+      if (ignitedRef.current && (index !== requested || frameStride !== requestedStride)) {
         requested = index
+        requestedStride = frameStride
         requestWindow(index)
         evict(index)
       }
@@ -761,14 +881,28 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     }
 
     // Defer layout reads into rAF so initial React mount incurs zero forced synchronous reflow
+    let measureRaf = 0
+    let lastBodyHeight = 0
+    const scheduleMeasure = () => {
+      if (measureRaf) return
+      measureRaf = requestAnimationFrame(() => {
+        measureRaf = 0
+        const h = document.documentElement.scrollHeight
+        if (h === lastBodyHeight) return
+        lastBodyHeight = h
+        measureSegments()
+      })
+    }
     const initRaf = requestAnimationFrame(() => {
       if (cancelled) return
       sizeCanvas(true)
       measureSegments()
+      lastBodyHeight = document.documentElement.scrollHeight
       // Decode only frame 0 before ENTER so we never compete with SiteLoader; full worker starts on ignite
       decodeHere(0)
       if (ignitedRef.current) {
         requested = 0
+        requestedStride = frameStride
         requestWindow(0)
       }
       wake()
@@ -786,13 +920,14 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     const bodyObserver =
       typeof ResizeObserver === "function"
         ? new ResizeObserver(() => {
-            if (ignitedRef.current) measureSegments()
+            if (ignitedRef.current) scheduleMeasure()
           })
         : null
     bodyObserver?.observe(document.body)
 
     const onWindowResize = () => {
       measureSegments()
+      lastBodyHeight = document.documentElement.scrollHeight
       sizeCanvas(false)
       wake()
     }
@@ -805,6 +940,8 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     return () => {
       cancelled = true
       cancelAnimationFrame(initRaf)
+      if (measureRaf) cancelAnimationFrame(measureRaf)
+      decodeQueue.length = 0
       wakeRef.current = null
       startPrefetchRef.current = null
       if (rafId) cancelAnimationFrame(rafId)
@@ -837,10 +974,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       aria-hidden="true"
       className="backdrop-viewport pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050505]"
     >
-      <div
-        key={impactShakeKey}
-        className={`h-full w-full ${impactShakeKey > 0 ? "impact-shake-6f" : ""}`}
-      >
+      <div ref={shakeRef} className="h-full w-full">
         <canvas
           ref={canvasRef}
           className="h-full w-full"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { AnimatePresence, motion } from "framer-motion"
 import { ArrowUpRight } from "lucide-react"
 import { EVENTS, FACTION_META, type FactionId } from "@/content/algorhythm"
@@ -11,13 +11,17 @@ const ORDER: FactionId[] = ["rebel", "empire", "neutral"]
 export default function FactionsSection() {
   const { faction, setFaction } = useSiteExperience()
   const [hideForFlash, setHideForFlash] = useState(false)
+  const hideForFlashRef = useRef(false)
   const meta = FACTION_META[faction]
   const factionEvents = EVENTS.filter((e) => e.faction === faction)
 
   useEffect(() => {
     return subscribeFrameTelemetry(({ frame }) => {
       const approachingFlash = frame >= 211 && frame <= 222
-      setHideForFlash(approachingFlash)
+      if (approachingFlash !== hideForFlashRef.current) {
+        hideForFlashRef.current = approachingFlash
+        setHideForFlash(approachingFlash)
+      }
     })
   }, [])
 
