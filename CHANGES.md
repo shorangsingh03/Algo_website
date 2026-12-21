@@ -1,25 +1,23 @@
-# ALGORHYTHM 2027 — Upgrade Changelog
+# ALGORHYTHM 2027 — Part 1 Visual Restoration & Desktop Polish Changelog
 
-## A. Bug Fixes & Performance Engineering
-1. **Nav & About Collision Fixed (`SiteNav.tsx`, `AboutSection.tsx`):** Header transitions to opaque `#050505/95` on scroll; About trimmed to 2 short editorial paragraphs + hairline specs with `pt-32` clearance.
-2. **Legacy Intertitle Clarity Fixed (`SceneInterlude.tsx`):** Crisp fade-in, long 100% opaque readable hold over a dark radial vignette, clean fade-out; animates only `transform` and `opacity` (no heavy mobile CSS blur).
-3. **Factions Ghosting & Contrast Fixed (`FactionsSection.tsx`):** Removed double-layer overlap, raised inactive contrast to `70%` (`>= 4.5:1`), added unmistakable `Selected` badge and `2px` accent bar.
-4. **Zero Blank/Grey Flash Guarantee (`FrameBackdrop.tsx`):** Canvas paints `#050505` on resize, retains `lastDrawnBitmap`, searches outward for the nearest loaded bitmap, caps sliding GPU memory window at `36–56` bitmaps, pauses on `visibilitychange`, uses portrait frames for `width < 820px` or portrait orientation, and caps DPR at `1.5` mobile / `2.0` desktop.
-5. **Lite Mode Auto-Detection (`factionContext.tsx`):** Auto-enables on `prefers-reduced-motion`, `saveData`, `deviceMemory <= 4`, or `hardwareConcurrency <= 4`; drops every second frame and disables grain, searchlight veil, letterbox bars, and impact shake.
-6. **Code-Splitting & Fast Load (`demo.tsx`, `SiteLoader.tsx`, `EventsSection.tsx`, `GallerySection.tsx`):** Preloads first 60 frames at high priority behind the astrolabe and idle-streams the rest; lazy-loads `BoardingPassModal` + `qrcode`, `ConstellationMap`, and `GalleryLightbox`.
-7. **Typography & Contrast (`index.css`, `index.html`):** Minimum `11px` mono, `15px` mobile body, tabular numerals on T-minus countdown, Plus Jakarta Sans 200/700 + Syne wordmark only + JetBrains Mono.
-8. **Single Swappable Media Config (`src/config/media.ts`):** All frame sets, beat windows, and audio URLs live in one file.
+## 1. Deep Blacks & Baked Film Contrast Grade (`v6`)
+- **`src/config/media.ts`, `src/lib/frames.ts`, `index.html`**: Bumped `VERSION` to `v6` with versioned folders for all three sets (`/frames-film/v6/`, `/frames-film-portrait/v6/`, `/frames-film-portrait-lite/v6/`). Disabled runtime `mix-blend-mode: screen` exposure lift (`liftColor: "transparent"`, `liftOpacity: 0`) so contrast is baked at FFmpeg export time with zero runtime black-level lift and zero changes to `FrameBackdrop.tsx` smoothness.
+- **`src/components/site/CinemaEffects.tsx`, `src/index.css`**: Replaced `mix-blend-mode: screen` on torch and beat glow layers with `mix-blend-mode: soft-light` at `z-[2]`/`z-[3]` (strictly behind text, never lifting `#050505` black to grey, never forming a rectangle).
 
-## B. Signature Features
-1. **Searchlight Mode (`CinemaEffects.tsx`):** ~8% ambient brightness outside a smooth RAF-driven radial torch (zero React re-renders), touch drag-to-reveal + first-view auto-sweep, toggleable in Bridge Nav.
-2. **Curved CSS-3D Poster Cylinder + Full-Height Dossier (`EventsSection.tsx`, `ConstellationMap.tsx`):** Hover, drag, swipe, or arrow-key 3D poster arc; full-height `100dvh` slide-in dossier with internal scroll, rules, optional `rulebookUrl` download link, and lazy Constellations star-map toggle.
-3. **Persistent Faction Memory (`factionContext.tsx`, `FactionsSection.tsx`):** Alliance / Empire / Neutral persisted in `localStorage` (`try/catch`), shifts site accent tint, filters events, and stamps Boarding Pass.
-4. **Crew Boarding Pass Generator (`BoardingPassModal.tsx`):** Real scannable QR code (`qrcode`) to the selected event's registration form, live T-minus value, 900x1200 PNG export, and Web Share API on phones with download fallback.
-5. **Spaceship Bridge Navigation (`SiteNav.tsx`):** Full-screen star-chart map (`M` shortcut), coordinate scramble-decode, sound/searchlight/lite toggles.
-6. **Scroll-Driven Audio (`src/lib/audio.ts`):** Master score with Web Audio low-pass filter & gain modulation per act, synthesized SFX (ignition, hyperjump, impact, chirp), automatic `visibilitychange` pause.
-7. **Auto-Rolling Film-Credits Finale + Partner Logo Row (`CommitteeSection.tsx`):** Credits roll gently into view above a dedicated 4-slot partner/sponsor monogram grid, leading into FAQ and "Claim your seat in orbit".
-8. **Easter Egg Free-Look Mode (`FreeFlightEgg.tsx`):** Press `F` or type `"ignite"` on desktop for pointer-parallax inspection of the live current space frame.
+## 2. Edge-Free Black-Only Scrims
+- **`src/index.css`**: Replaced `.local-text-scrim::before` with `radial-gradient(ellipse closest-side at 50% 50%, rgba(5,5,5,0.48) 0%, rgba(5,5,5,0.32) 48%, rgba(5,5,5,0.10) 76%, rgba(5,5,5,0) 100%)` + `isolation: isolate` + `inset: -15%`. Because `closest-side` hits `0` alpha before reaching the pseudo-element border, hard rectangular scrim edges are mathematically eliminated everywhere (Hero, About, Legacy, Factions, Window, Poster Arc, Manifest, Credits, FAQ, Contact).
 
-## C. Deployment & Content
-- Added `public/_headers`, `public/_redirects`, `.gitignore`, `ASSETS.md`, OG/Twitter meta tags, inline SVG favicon, and `<noscript>` fallback.
-- Verified `28 January 2027, 09:00 IST` and consistent `ALGORHYTHM` spelling across all files.
+## 3. One Text Layer at a Time & Duplicate-Text Fix
+- **`src/components/site/SiteHero.tsx`**: Wrapped prologue and main hero in `<AnimatePresence mode="wait">` so the prologue completely exits and unmounts before the hero wordmark enters (fixes ghosting at 0:07.8). Removed the screen-blended `.beat-title-glow` overlay over the hero text.
+- **`src/components/site/LegacyInterlude.tsx`, `src/index.css`**: Eliminated the duplicate sheen `<span>` that caused `"CONTINUES.N"` double letters; rebuilt using a single `<h2>` with `.legacy-single-sheen` (`background-clip: text` one-time gold sweep). Positioned desktop two-line `THE LEGACY` / `CONTINUES.` in the top 32% of the viewport clear of the capital ship, with `"2026 · THE STAR WARS EDITION"` above, `"2027 · DEEP SPACE"` below, and `18px` (`1.5` line-height) sub-line and 3 crawl lines revealed strictly one by one.
+
+## 4. Legibility, Factions Flash Fade & Window Placement
+- **`src/index.css`, `AboutSection.tsx`, `FaqSection.tsx`, `SiteNav.tsx`, `ContactSection.tsx`**: Enforced `>= 12px` desktop mono labels, `17–18px` desktop body copy, and removed `.torch-ui` dim masking from reading copy and About facts (`85%` label opacity / `100%` values).
+- **`src/components/site/FactionsSection.tsx`**: Inactive faction columns now render at readable `65%` opacity, active faction at `100%` with a `2px` gold `#E8B35A` underline, and the whole Factions UI fades out cleanly (`duration-300`) before the hyperjump/window white flash (`frame >= 211`).
+- **`src/components/site/SceneInterlude.tsx`, `src/demo.tsx`**: Added `desktopPosition="top-left"` on `#window-view` so `"Eight arenas wait beyond the glass."` sits in the clear upper-left sky away from the pilot silhouette.
+
+## 5. Poster Arc, Manifest, Credits & Registration Chooser
+- **`src/components/site/EventsSection.tsx`**: Removed `.torch-ui` from the Poster Arc stage; active poster is fully opaque at `~58vh` tall, neighbours sit at `scale(0.82)` on solid `#050505` backing with `img` at `opacity: 0.5` (zero see-through footage bleed), heading is `30px` at `85%` opacity, caption and buttons enlarged, and a visible `Use ← / → keys or drag` hint added. Mobile Part A layout preserved.
+- **`src/components/site/ScheduleSection.tsx`**: Enlarged Date, Reporting Time, and Campus Venue; when slots are `TBA`, displays a balanced `"Schedule drops soon."` block with a `"Get the schedule on Instagram"` CTA button linking to `FESTIVAL.social.instagram` (no empty whitespace).
+- **`src/components/site/CommitteeSection.tsx`**: Added `[text-wrap:balance]` on heading, `>= 24px` names, and hid all placeholder monogram/logo tiles lacking a real `logoUrl` (renders clean text-only institution credits).
+- **`src/components/site/RegistrationSheet.tsx`, `factionContext.tsx`, `ContactSection.tsx`, `SiteNav.tsx`, `demo.tsx`**: Added a solid Bone-White `#F3EFE6` `"REGISTER YOUR SQUAD"` primary CTA in the final section and a desktop `REGISTER` button in the nav that open a unified Registration Chooser sheet (event names + `Register ↗` links to official forms only — zero duplicated fees, venues, or descriptions).

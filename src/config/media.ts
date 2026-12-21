@@ -1,6 +1,6 @@
 // SINGLE MEDIA & EXPOSURE CONFIGURATION
-// Portrait v5 uses versioned immutable folders (public/frames-film-portrait/v5/ & -lite/v5/).
-// Desktop stays on public/frames-film/ with zero visual or behavioral changes.
+// v6 bakes the contrast grade (crushed blacks, crisp highlights, saturation, unsharp) directly into
+// the WebP frames at export time (zero runtime cost, zero runtime screen-blend haze).
 
 export type SceneKey =
   | "hero"
@@ -15,10 +15,10 @@ export interface SceneGrade {
   key: SceneKey
   startFrame: number
   endFrame: number
-  /** Cheap additive exposure lift (mix-blend-mode: screen) — never CSS filter */
+  /** Disabled at runtime (transparent / 0) because contrast grade is baked into v6 frames */
   liftColor: string
   liftOpacity: number
-  /** Additive Torch glow tint (RGB triplet, peak alpha 0.18, screen blend) */
+  /** Subtle torch specular tint (RGB triplet, soft-light only — never lifts pure black) */
   torchRgb: string
   /** Ambient dust particle tint (RGB triplet) and whether dust renders on this scene */
   dustRgb: string
@@ -46,8 +46,6 @@ export interface SceneRange {
   mapY: number
 }
 
-// Calibrated from portrait_preview_v5.jpg:
-// Hero Gargantua right (0.82), Window silhouette+planet (0.40), Finale twin planets (0.82)
 export const PORTRAIT_FOCUS_STOPS: PortraitFocusStop[] = [
   { name: "hero", startFrame: 0, endFrame: 111, focusX: 0.82, zoom: 1.0 },
   { name: "plunge", startFrame: 112, endFrame: 141, focusX: 0.5, zoom: 1.0 },
@@ -63,8 +61,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "hero",
     startFrame: 0,
     endFrame: 111,
-    liftColor: "rgba(232, 179, 90, 0.06)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "232, 179, 90",
     dustRgb: "245, 215, 158",
     dustActive: true,
@@ -73,8 +71,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "plunge",
     startFrame: 112,
     endFrame: 141,
-    liftColor: "rgba(255, 148, 66, 0.07)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "255, 148, 66",
     dustRgb: "255, 172, 102",
     dustActive: false,
@@ -83,8 +81,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "legacy",
     startFrame: 142,
     endFrame: 175,
-    liftColor: "rgba(220, 228, 242, 0.11)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "232, 198, 142",
     dustRgb: "232, 198, 142",
     dustActive: false,
@@ -93,8 +91,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "hyperjump",
     startFrame: 176,
     endFrame: 217,
-    liftColor: "rgba(155, 210, 255, 0.09)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "155, 214, 255",
     dustRgb: "190, 228, 255",
     dustActive: false,
@@ -103,8 +101,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "window",
     startFrame: 218,
     endFrame: 293,
-    liftColor: "rgba(232, 206, 180, 0.08)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "238, 208, 166",
     dustRgb: "243, 239, 230",
     dustActive: true,
@@ -113,8 +111,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "impact",
     startFrame: 294,
     endFrame: 351,
-    liftColor: "rgba(226, 94, 78, 0.07)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "226, 94, 78",
     dustRgb: "242, 132, 98",
     dustActive: true,
@@ -123,8 +121,8 @@ export const SCENE_GRADES: Record<SceneKey, SceneGrade> = {
     key: "finale",
     startFrame: 352,
     endFrame: 423,
-    liftColor: "rgba(196, 222, 255, 0.08)",
-    liftOpacity: 1,
+    liftColor: "transparent",
+    liftOpacity: 0,
     torchRgb: "196, 222, 255",
     dustRgb: "224, 238, 255",
     dustActive: true,
@@ -142,14 +140,14 @@ export const SCENE_GRADE_LIST: SceneGrade[] = [
 ]
 
 export const MEDIA_CONFIG = {
-  version: "v5",
+  version: "v6",
 
   desktop: {
     basePath: "/frames-film",
     prefix: "frame_",
     ext: ".webp",
     count: 424,
-    versionedFolder: false,
+    versionedFolder: true,
   },
   portrait: {
     basePath: "/frames-film-portrait",
@@ -173,7 +171,6 @@ export const MEDIA_CONFIG = {
   heroIntroEndFrame: 54,
   preloadCount: 60,
 
-  /** 8 permanent fallback keyframes kept decoded in RAM at all times (never evicted) */
   keyframes: [0, 54, 112, 158, 200, 252, 310, 390] as readonly number[],
 
   beats: {

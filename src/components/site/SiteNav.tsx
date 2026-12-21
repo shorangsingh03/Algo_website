@@ -27,8 +27,10 @@ export default function SiteNav() {
     torchOn,
     setTorchOn,
     passModalOpen,
+    registerSheetOpen,
     freeFlightOpen,
     openPassModal,
+    openRegisterSheet,
     setFreeFlightOpen,
   } = useSiteExperience()
 
@@ -50,7 +52,6 @@ export default function SiteNav() {
     })
   }, [])
 
-  // Real AnalyserNode equalizer bars updated at <=30 Hz
   useEffect(() => {
     if (!audioOn) return
     if (liteMode) {
@@ -79,7 +80,6 @@ export default function SiteNav() {
     return () => cancelAnimationFrame(rafId)
   }, [audioOn, liteMode])
 
-  // Track nav scroll + past-hero state for Sticky Mobile CTA
   useEffect(() => {
     const onScroll = () => {
       const y = window.scrollY
@@ -91,7 +91,6 @@ export default function SiteNav() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
-  // Hide Sticky Mobile CTA inside the final CTA (#contact) section
   useEffect(() => {
     const el = document.getElementById("contact")
     if (!el || typeof IntersectionObserver === "undefined") return
@@ -103,7 +102,6 @@ export default function SiteNav() {
     return () => io.disconnect()
   }, [])
 
-  // Hide Sticky Mobile CTA whenever any sheet/dossier/lightbox locks body scroll
   useEffect(() => {
     const checkLock = () => {
       setSheetLocked(
@@ -118,7 +116,6 @@ export default function SiteNav() {
     return () => obs.disconnect()
   }, [])
 
-  // Use visualViewport strictly for UI overlay (hide Sticky Mobile CTA when software keyboard opens)
   useEffect(() => {
     const vv = window.visualViewport
     if (!vv) return
@@ -165,7 +162,14 @@ export default function SiteNav() {
 
   const lightActive = torchOn && !liteMode
   const showStickyMobileCta =
-    pastHero && !inContact && !menuOpen && !passModalOpen && !freeFlightOpen && !sheetLocked && !keyboardOpen
+    pastHero &&
+    !inContact &&
+    !menuOpen &&
+    !passModalOpen &&
+    !registerSheetOpen &&
+    !freeFlightOpen &&
+    !sheetLocked &&
+    !keyboardOpen
 
   return (
     <>
@@ -193,13 +197,18 @@ export default function SiteNav() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-5 md:gap-6">
-            <a
-              href="#events"
-              onClick={() => spaceAudio.onUi("tick")}
-              className="font-mono-hud hidden min-h-[44px] items-center text-[11px] uppercase tracking-[0.2em] text-stellar transition hover:text-stellarlight md:inline-flex"
+            {/* Desktop REGISTER button -> opens Registration Chooser Sheet */}
+            <button
+              type="button"
+              onClick={() => {
+                spaceAudio.onUi("tick")
+                openRegisterSheet()
+              }}
+              className="font-mono-hud hidden min-h-[44px] items-center gap-1.5 border-b border-stellar/60 px-1 text-xs uppercase tracking-[0.2em] text-stellar transition hover:border-stellarlight hover:text-stellarlight md:inline-flex"
             >
-              Register
-            </a>
+              <span>Register</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
 
             <button
               type="button"
@@ -211,17 +220,16 @@ export default function SiteNav() {
               disabled={liteMode}
               aria-pressed={lightActive}
               aria-label={lightActive ? "Turn off torch light" : "Turn on torch light"}
-              className={`font-mono-hud hidden min-h-[44px] items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] transition md:inline-flex ${
+              className={`font-mono-hud hidden min-h-[44px] items-center gap-1.5 text-xs uppercase tracking-[0.2em] transition md:inline-flex ${
                 lightActive
                   ? "text-stellar hover:text-stellarlight"
-                  : "text-starlight/65 hover:text-starlight"
+                  : "text-starlight/70 hover:text-starlight"
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
               <span>Light {lightActive ? "On" : "Off"}</span>
             </button>
 
-            {/* Persistent Mute / Real Equalizer / Blocked-Audio Recovery Prompt */}
             <button
               type="button"
               onClick={() => void spaceAudio.toggle()}
@@ -233,10 +241,10 @@ export default function SiteNav() {
                     : "Unmute audio"
               }
               aria-pressed={audioOn}
-              className={`font-mono-hud flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em] transition ${
+              className={`font-mono-hud flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 text-[11px] uppercase tracking-[0.16em] transition md:text-xs ${
                 audioBlocked
                   ? "border border-stellar/60 px-2.5 text-stellar"
-                  : "text-starlight/85 hover:text-starlight"
+                  : "text-starlight/90 hover:text-starlight"
               }`}
             >
               {audioBlocked ? (
@@ -275,7 +283,7 @@ export default function SiteNav() {
                 setMenuOpen((v) => !v)
               }}
               aria-expanded={menuOpen}
-              className="font-mono-hud flex min-h-[44px] items-center gap-2 border-b border-starlight/40 px-1 text-[11px] uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellarlight sm:tracking-[0.22em]"
+              className="font-mono-hud flex min-h-[44px] items-center gap-2 border-b border-starlight/40 px-1 text-[11px] uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellarlight md:text-xs md:tracking-[0.22em]"
             >
               <Compass className="h-4 w-4 text-stellar" />
               <span>{menuOpen ? "Close" : "Bridge"}</span>
@@ -291,24 +299,27 @@ export default function SiteNav() {
         />
       </header>
 
-      {/* Slim Sticky Mobile Bottom REGISTER Pill (phones only <=820px; hidden in Hero, #contact, sheets, Bridge, keyboard) */}
+      {/* Slim Sticky Mobile Bottom REGISTER Pill -> opens Registration Chooser Sheet */}
       <div
         className={`pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center px-5 transition-all duration-300 md:hidden ${
           showStickyMobileCta ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0"
         }`}
         style={{ paddingBottom: "max(0.85rem, env(safe-area-inset-bottom, 0.85rem))" }}
       >
-        <a
-          href="#events"
+        <button
+          type="button"
           tabIndex={showStickyMobileCta ? 0 : -1}
-          onClick={() => spaceAudio.onUi("tick")}
+          onClick={() => {
+            spaceAudio.onUi("tick")
+            openRegisterSheet()
+          }}
           className={`font-mono-hud inline-flex min-h-[44px] items-center gap-2 rounded-full border border-stellar/65 bg-[#050505]/92 px-6 text-[11px] font-medium uppercase tracking-[0.22em] text-starlight shadow-[0_8px_28px_rgba(0,0,0,0.75)] ${
             showStickyMobileCta ? "pointer-events-auto" : "pointer-events-none"
           }`}
         >
           <span>Register</span>
           <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
-        </a>
+        </button>
       </div>
 
       {/* Full-Screen Spaceship Bridge Console */}
@@ -331,10 +342,10 @@ export default function SiteNav() {
               <div className="flex min-w-0 items-center gap-3">
                 <span className="font-wordmark text-lg font-extrabold text-stellar">Λ</span>
                 <div className="min-w-0">
-                  <p className="font-mono-hud truncate text-[11px] uppercase tracking-[0.2em] text-stellar sm:tracking-[0.24em]">
+                  <p className="font-mono-hud truncate text-xs uppercase tracking-[0.2em] text-stellar sm:tracking-[0.24em]">
                     <ScrambleText text="BRIDGE SYSTEMS ONLINE" />
                   </p>
-                  <p className="font-cinema hidden text-sm font-normal text-starlight/75 sm:block">
+                  <p className="font-cinema hidden text-sm font-normal text-starlight/80 sm:block">
                     {FESTIVAL.organisation} · Allegiance: {FACTION_META[faction].name}
                   </p>
                 </div>
@@ -343,8 +354,12 @@ export default function SiteNav() {
               <div className="flex shrink-0 items-center gap-2.5 sm:gap-4">
                 <button
                   type="button"
-                  onClick={() => jumpToHref("#events")}
-                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-1.5 border border-stellar px-3.5 text-[11px] uppercase tracking-[0.18em] text-stellar transition hover:bg-stellar hover:text-[#050505]"
+                  onClick={() => {
+                    spaceAudio.onUi("tick")
+                    setMenuOpen(false)
+                    openRegisterSheet()
+                  }}
+                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-1.5 border border-stellar px-3.5 text-xs uppercase tracking-[0.18em] text-stellar transition hover:bg-stellar hover:text-[#050505]"
                 >
                   <span>Register</span>
                   <ArrowUpRight className="h-3.5 w-3.5" />
@@ -354,7 +369,7 @@ export default function SiteNav() {
                   type="button"
                   onClick={() => setMenuOpen(false)}
                   aria-label="Close Bridge Navigation"
-                  className="font-mono-hud inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 border border-starlight/25 px-3 text-[11px] uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellarlight"
+                  className="font-mono-hud inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-2 border border-starlight/25 px-3 text-xs uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellarlight"
                 >
                   <X className="h-4 w-4" />
                   <span className="hidden sm:inline">Close</span>
@@ -369,7 +384,7 @@ export default function SiteNav() {
               <div className="mx-auto grid w-full max-w-[1380px] grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
                 <div className="lg:col-span-7">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/70">
+                    <span className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/75">
                       Flight Trajectory
                     </span>
                     <CountdownTimer compact />
@@ -408,18 +423,18 @@ export default function SiteNav() {
                             className={`flex h-6 w-6 items-center justify-center rounded-full border transition-all duration-300 ${
                               isFocused
                                 ? "scale-125 border-stellar bg-stellar/15 shadow-[0_0_24px_rgba(var(--accent-rgb),0.55)]"
-                                : "border-starlight/35 bg-[#050505] opacity-60 hover:opacity-100"
+                                : "border-starlight/35 bg-[#050505] opacity-65 hover:opacity-100"
                             }`}
                           >
                             <span
                               className={`h-2 w-2 rounded-full ${
-                                isFocused ? "bg-stellarlight" : "bg-starlight/70"
+                                isFocused ? "bg-stellarlight" : "bg-starlight/75"
                               }`}
                             />
                           </span>
                           <span
-                            className={`font-mono-hud pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap text-[11px] uppercase tracking-[0.14em] ${
-                              isFocused ? "text-starlight opacity-100" : "text-starlight/60 opacity-80"
+                            className={`font-mono-hud pointer-events-none absolute left-1/2 top-full -translate-x-1/2 whitespace-nowrap text-xs uppercase tracking-[0.14em] ${
+                              isFocused ? "text-starlight opacity-100" : "text-starlight/70 opacity-85"
                             }`}
                           >
                             <span className="sm:hidden">{sector.roman}</span>
@@ -445,7 +460,7 @@ export default function SiteNav() {
                             isFocused ? "text-starlight" : "text-starlight/80 hover:text-starlight"
                           }`}
                         >
-                          <span className="font-mono-hud text-[11px] uppercase tracking-[0.14em]">
+                          <span className="font-mono-hud text-xs uppercase tracking-[0.14em]">
                             {sector.roman} · {sector.name}
                           </span>
                           <ArrowUpRight className="h-3.5 w-3.5 text-stellar sm:hidden" />
@@ -457,13 +472,13 @@ export default function SiteNav() {
 
                 <div className="flex flex-col justify-between border-t border-starlight/[0.16] pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-10 lg:pt-0">
                   <div>
-                    <span className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-stellar">
+                    <span className="font-mono-hud text-xs uppercase tracking-[0.22em] text-stellar">
                       {hoveredSector.roman} · <ScrambleText text={hoveredSector.coords} />
                     </span>
                     <h2 className="font-cinema mt-2.5 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
                       {hoveredSector.name}
                     </h2>
-                    <p className="font-cinema mt-3 text-[15px] font-normal leading-relaxed text-starlight/80">
+                    <p className="font-cinema mt-3 text-[15px] font-normal leading-relaxed text-starlight/85 md:text-[17px]">
                       {hoveredSector.summary}
                     </p>
 
@@ -487,7 +502,7 @@ export default function SiteNav() {
                       }}
                       className="flex min-h-[44px] w-full items-center justify-between border-b border-starlight/[0.12] py-2 text-left text-starlight/90 transition hover:text-stellarlight"
                     >
-                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.18em]">
+                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.18em]">
                         <Ticket className="h-4 w-4 text-stellar" />
                         Crew Boarding Pass
                       </span>
@@ -503,7 +518,7 @@ export default function SiteNav() {
                       }}
                       className="hidden min-h-[44px] w-full items-center justify-between border-b border-starlight/[0.12] py-2 text-left text-starlight/90 transition hover:text-stellarlight md:flex"
                     >
-                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.18em]">
+                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.18em]">
                         <Rocket className="h-4 w-4 text-stellar" />
                         Free-Look Mode (Press F)
                       </span>
@@ -516,11 +531,11 @@ export default function SiteNav() {
                       onClick={() => setTorchOn(!torchOn)}
                       className="hidden min-h-[44px] w-full items-center justify-between border-b border-starlight/[0.12] py-2 text-left text-starlight/85 transition hover:text-starlight disabled:opacity-45 md:flex"
                     >
-                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.18em]">
+                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.18em]">
                         <Flame className="h-4 w-4 text-stellar" />
                         Torch Light
                       </span>
-                      <span className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-stellar">
+                      <span className="font-mono-hud text-xs uppercase tracking-[0.18em] text-stellar">
                         {lightActive ? "ON" : "OFF"}
                       </span>
                     </button>
@@ -530,11 +545,11 @@ export default function SiteNav() {
                       onClick={() => setLiteMode(!liteMode)}
                       className="flex min-h-[44px] w-full items-center justify-between py-2 text-left text-starlight/85 transition hover:text-starlight"
                     >
-                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-[11px] uppercase tracking-[0.18em]">
+                      <span className="font-mono-hud inline-flex items-center gap-2.5 text-xs uppercase tracking-[0.18em]">
                         <Zap className="h-4 w-4 text-starlight/70" />
                         Lite Performance Mode
                       </span>
-                      <span className="font-mono-hud text-[11px] uppercase tracking-[0.18em] text-stellar">
+                      <span className="font-mono-hud text-xs uppercase tracking-[0.18em] text-stellar">
                         {liteMode ? "ON" : "OFF"}
                       </span>
                     </button>
@@ -542,7 +557,7 @@ export default function SiteNav() {
                 </div>
               </div>
 
-              <div className="mx-auto mt-8 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-4 border-t border-starlight/[0.16] pt-5 text-[11px] text-starlight/70">
+              <div className="mx-auto mt-8 flex w-full max-w-[1380px] flex-wrap items-center justify-between gap-4 border-t border-starlight/[0.16] pt-5 text-xs text-starlight/75">
                 <span className="font-mono-hud uppercase tracking-[0.18em]">
                   {FESTIVAL.edition} · {EVENTS.length} Missions · {FESTIVAL.city}
                 </span>

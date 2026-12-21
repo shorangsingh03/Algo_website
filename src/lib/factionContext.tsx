@@ -8,7 +8,6 @@ interface SiteExperienceState {
   setLiteMode: (v: boolean) => void
   torchOn: boolean
   setTorchOn: (v: boolean) => void
-  /** Compatibility aliases */
   searchlightOn: boolean
   setSearchlightOn: (v: boolean) => void
   lowPower: boolean
@@ -17,6 +16,9 @@ interface SiteExperienceState {
   passEventId: string
   openPassModal: (eventId?: string) => void
   closePassModal: () => void
+  registerSheetOpen: boolean
+  openRegisterSheet: () => void
+  closeRegisterSheet: () => void
   freeFlightOpen: boolean
   setFreeFlightOpen: (v: boolean) => void
 }
@@ -72,6 +74,7 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
 
   const [passModalOpen, setPassModalOpen] = useState(false)
   const [passEventId, setPassEventId] = useState("1")
+  const [registerSheetOpen, setRegisterSheetOpen] = useState(false)
   const [freeFlightOpen, setFreeFlightOpen] = useState(false)
 
   useEffect(() => {
@@ -98,10 +101,18 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
 
   const openPassModal = (eventId?: string) => {
     if (eventId) setPassEventId(eventId)
+    setRegisterSheetOpen(false)
     setPassModalOpen(true)
   }
 
   const closePassModal = () => setPassModalOpen(false)
+
+  const openRegisterSheet = () => {
+    setPassModalOpen(false)
+    setRegisterSheetOpen(true)
+  }
+
+  const closeRegisterSheet = () => setRegisterSheetOpen(false)
 
   return (
     <Ctx.Provider
@@ -120,6 +131,9 @@ export function SiteExperienceProvider({ children }: { children: ReactNode }) {
         passEventId,
         openPassModal,
         closePassModal,
+        registerSheetOpen,
+        openRegisterSheet,
+        closeRegisterSheet,
         freeFlightOpen,
         setFreeFlightOpen,
       }}

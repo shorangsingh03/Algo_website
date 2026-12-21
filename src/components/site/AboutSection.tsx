@@ -25,7 +25,7 @@ export default function AboutSection() {
           transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
           className="local-text-scrim lg:col-span-7"
         >
-          <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar">
+          <span className="font-mono-hud text-[11px] uppercase tracking-[0.26em] text-stellar md:text-xs md:tracking-[0.28em]">
             II · Mission Briefing
           </span>
 
@@ -33,7 +33,7 @@ export default function AboutSection() {
             A <strong className="font-bold text-white">battleground</strong> of intellect.
           </h2>
 
-          <div className="cinema-legible mt-6 max-w-[52ch] space-y-4 text-[15px] font-normal leading-relaxed text-starlight/90 sm:mt-7 sm:space-y-5 sm:text-base">
+          <div className="cinema-legible mt-6 max-w-[52ch] space-y-4 text-[15px] font-normal leading-relaxed text-starlight/95 sm:mt-7 sm:space-y-5 md:text-[18px]">
             {ABOUT_PARAGRAPHS.map((p, idx) => (
               <p key={idx}>
                 {p.highlight && (
@@ -62,16 +62,16 @@ export default function AboutSection() {
           transition={{ duration: 0.75, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
           className="local-text-scrim lg:col-span-5"
         >
-          <dl className="torch-ui border-t border-starlight/20">
+          <dl className="border-t border-starlight/25">
             {SPECS.map((item) => (
               <div
                 key={item.term}
-                className="grid grid-cols-1 gap-1 border-b border-starlight/[0.16] py-3.5 sm:grid-cols-[7.5rem_1fr] sm:gap-4 sm:py-4"
+                className="grid grid-cols-1 gap-1 border-b border-starlight/[0.18] py-4 sm:grid-cols-[7.5rem_1fr] sm:gap-4"
               >
-                <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/75">
+                <dt className="font-mono-hud cinema-legible text-[11px] uppercase tracking-[0.2em] text-starlight/85 md:text-xs">
                   {item.term}
                 </dt>
-                <dd className="cinema-legible text-[15px] font-medium text-starlight">
+                <dd className="cinema-legible text-[15px] font-medium text-starlight md:text-[17px]">
                   {item.value}
                 </dd>
               </div>

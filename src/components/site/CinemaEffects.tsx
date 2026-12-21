@@ -44,7 +44,7 @@ export default function CinemaEffects() {
     })
   }, [])
 
-  // RAF-driven --mx / --my CSS variables for additive Torch (strictly desktop fine pointers)
+  // RAF-driven --mx / --my CSS variables for Torch (desktop fine pointers only, zero React re-renders)
   useEffect(() => {
     if (liteMode || !torchOn || !isFinePointer) return
 
@@ -81,29 +81,29 @@ export default function CinemaEffects() {
 
   return (
     <>
-      {/* Mobile-only 72px top fade curtain so scrolling text fades cleanly before reaching fixed nav */}
+      {/* Mobile-only 72px top fade curtain */}
       <div aria-hidden="true" className="mobile-top-fade" />
 
-      {/* Beat-Reactive Warm Screen Glow (strictly opacity 0..0.10, screen blend, off in Lite Mode) */}
+      {/* Beat-Reactive Subtle Specular Lift (soft-light at z-[2] — never lifts black, never sits over text) */}
       {!liteMode && (
         <div
           aria-hidden="true"
-          className="beat-warm-glow pointer-events-none fixed inset-0 z-[3]"
+          className="beat-warm-glow pointer-events-none fixed inset-0 z-[2]"
         />
       )}
 
-      {/* Lazy-Loaded Ambient Star Dust Canvas (off in Lite Mode) */}
+      {/* Lazy-Loaded Ambient Star Dust Canvas */}
       {!liteMode && (
         <Suspense fallback={null}>
           <DustCanvas />
         </Suspense>
       )}
 
-      {/* Additive Torch Glow on footage scenes — desktop fine pointers ONLY */}
+      {/* Torch Specular Glow (desktop fine pointers only, soft-light at z-[3] — zero black lift, zero rectangle) */}
       {!liteMode && torchOn && isFinePointer && (
         <div
           aria-hidden="true"
-          className="torch-additive-glow pointer-events-none fixed inset-0 z-[5]"
+          className="torch-specular-glow pointer-events-none fixed inset-0 z-[3]"
         />
       )}
 
@@ -111,29 +111,28 @@ export default function CinemaEffects() {
       {!liteMode && (
         <div
           aria-hidden="true"
-          className="film-grain pointer-events-none fixed inset-0 z-[6] opacity-[0.028] mix-blend-overlay"
+          className="film-grain pointer-events-none fixed inset-0 z-[4] opacity-[0.024] mix-blend-overlay"
         />
       )}
 
-      {/* Coded Horizontal Anamorphic Flare at Scene Seams — intensity modulated by --beat */}
+      {/* Coded Horizontal Anamorphic Flare at Scene Seams (behind text layer at z-[5]) */}
       {!liteMode && (
         <div
           aria-hidden="true"
-          className="pointer-events-none fixed inset-x-0 top-1/2 z-[7] h-[2px] -translate-y-1/2 transition-transform duration-500 ease-out"
+          className="pointer-events-none fixed inset-x-0 top-1/2 z-[5] h-[2px] -translate-y-1/2 transition-transform duration-500 ease-out"
           style={{
-            mixBlendMode: "screen",
-            opacity: seamFlare ? "calc(0.48 + var(--beat, 0) * 0.42)" : 0,
+            opacity: seamFlare ? "calc(0.45 + var(--beat, 0) * 0.4)" : 0,
             transform: seamFlare
               ? "translate3d(0, -50%, 0) scaleX(1)"
               : "translate3d(0, -50%, 0) scaleX(0.35)",
             background:
               "linear-gradient(90deg, transparent 4%, rgba(var(--torch-rgb), 0.45) 34%, rgba(255,250,240,0.96) 50%, rgba(var(--torch-rgb), 0.45) 66%, transparent 96%)",
-            boxShadow: "0 0 26px 4px rgba(var(--torch-rgb), 0.28)",
+            boxShadow: "0 0 24px 4px rgba(var(--torch-rgb), 0.24)",
           }}
         />
       )}
 
-      {/* 2.39:1 Cinema Letterbox Bars — desktop only (disabled below 820px width) */}
+      {/* 2.39:1 Cinema Letterbox Bars — desktop only */}
       {!liteMode && !isMobileWidth && (
         <>
           <div

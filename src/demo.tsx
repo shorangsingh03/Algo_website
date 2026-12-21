@@ -17,6 +17,7 @@ import GallerySection from "@/components/site/GallerySection"
 import CommitteeSection from "@/components/site/CommitteeSection"
 import FaqSection from "@/components/site/FaqSection"
 import { ContactSection, SiteFooter } from "@/components/site/ContactSection"
+import RegistrationSheet from "@/components/site/RegistrationSheet"
 import FreeFlightEgg from "@/components/site/FreeFlightEgg"
 import AudioDebugOverlay from "@/components/site/AudioDebugOverlay"
 import { CursorStage } from "@/components/ui/motion-cursor"
@@ -93,14 +94,14 @@ function SiteShell({
             id="legacy-bridge"
             frameStart={142}
             frameEnd={198}
-            runwayHeight="265svh"
+            runwayHeight="300svh"
             onLegacy={handleLegacy}
           />
 
           {/* Factions (Frames 198 -> 218) */}
           <FactionsSection />
 
-          {/* IV. Window Interlude — Top-third on portrait phones so pilot silhouette stays clear! */}
+          {/* IV. Window Interlude — Top-left clear dark sky on desktop, top-third on portrait phones */}
           <SceneInterlude
             id="window-view"
             frameStart={218}
@@ -108,6 +109,7 @@ function SiteShell({
             runwayHeight="165svh"
             numeral="IV"
             mobilePosition="top"
+            desktopPosition="top-left"
             statement={
               <>
                 Eight arenas wait beyond the <strong className="font-bold text-white">glass</strong>.
@@ -150,6 +152,7 @@ function SiteShell({
         </div>
 
         <SiteLoader onIgnite={handleIgnite} />
+        <RegistrationSheet />
         {passModalOpen && (
           <Suspense fallback={null}>
             <BoardingPassModal />

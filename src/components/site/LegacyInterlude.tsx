@@ -20,7 +20,7 @@ export default function LegacyInterlude({
   id = "legacy-bridge",
   frameStart = 142,
   frameEnd = 198,
-  runwayHeight = "265svh",
+  runwayHeight = "300svh",
   onLegacy,
 }: LegacyInterludeProps) {
   const { liteMode } = useSiteExperience()
@@ -51,26 +51,23 @@ export default function LegacyInterlude({
     offset: ["start start", "end end"],
   })
 
-  // --- DESKTOP TRANSFORMS (100% unchanged) ---
-  const deskCardOpacity = useTransform(scrollYProgress, [0.02, 0.1, 0.64, 0.78], [0, 1, 1, 0])
-  const deskCardScale = useTransform(scrollYProgress, [0.02, 0.12, 0.64, 0.78], [0.97, 1, 1, 1.05])
-  const deskCrawlY = useTransform(scrollYProgress, [0.14, 0.66], [36, -34])
-  const deskCrawlOpacity = useTransform(scrollYProgress, [0.14, 0.24, 0.56, 0.66], [0, 0.92, 0.92, 0])
+  // --- DESKTOP SEQUENTIAL TRANSFORMS (Title clear in top 32%, crawl lines revealed one by one below) ---
+  const deskHeaderOp = useTransform(scrollYProgress, [0.02, 0.1, 0.72, 0.82], [0, 1, 1, 0])
+  const deskHeaderY = useTransform(scrollYProgress, [0.02, 0.1, 0.72, 0.82], [14, 0, 0, -12])
 
-  // --- MOBILE SEQUENTIAL TRANSFORMS (STRICTLY ONE TEXT BEAT ON SCREEN AT A TIME — ZERO OVERLAP!) ---
-  // Beat 1 [0.02..0.20]: "2026 · THE STAR WARS EDITION"
+  // Sub-line first, then each of the 3 crawl lines revealed strictly one by one (never stacked or tilted)
+  const deskSubOp = useTransform(scrollYProgress, [0.08, 0.15, 0.28, 0.34], [0, 1, 1, 0])
+  const deskCrawl0Op = useTransform(scrollYProgress, [0.34, 0.39, 0.46, 0.50], [0, 1, 1, 0])
+  const deskCrawl1Op = useTransform(scrollYProgress, [0.50, 0.55, 0.62, 0.66], [0, 1, 1, 0])
+  const deskCrawl2Op = useTransform(scrollYProgress, [0.66, 0.70, 0.76, 0.81], [0, 1, 1, 0])
+
+  // --- MOBILE PORTRAIT SEQUENTIAL TRANSFORMS (Strictly one beat at a time — Part A preserved) ---
   const mTagOp = useTransform(scrollYProgress, [0.01, 0.06, 0.16, 0.20], [0, 1, 1, 0])
   const mTagY = useTransform(scrollYProgress, [0.01, 0.06, 0.20], [14, 0, -10])
-
-  // Beat 2 [0.20..0.48]: Stacked "THE / LEGACY / CONTINUES." with gold sweep & 0.25em -> 0.02em collapse
   const mTitleOp = useTransform(scrollYProgress, [0.20, 0.25, 0.43, 0.48], [0, 1, 1, 0])
   const mTitleScale = useTransform(scrollYProgress, [0.20, 0.26, 0.48], [0.96, 1, 1.03])
-
-  // Beat 3 [0.48..0.64]: "2027 · DEEP SPACE" + sub-line
   const mEraOp = useTransform(scrollYProgress, [0.48, 0.52, 0.60, 0.64], [0, 1, 1, 0])
   const mEraY = useTransform(scrollYProgress, [0.48, 0.52, 0.64], [14, 0, -10])
-
-  // Beat 4 [0.64..0.92]: 3 original gold crawl lines shown ONE AT A TIME (hidden in reduced-motion / liteMode)
   const mCrawl0Op = useTransform(scrollYProgress, [0.64, 0.67, 0.71, 0.73], [0, 1, 1, 0])
   const mCrawl1Op = useTransform(scrollYProgress, [0.73, 0.76, 0.80, 0.82], [0, 1, 1, 0])
   const mCrawl2Op = useTransform(scrollYProgress, [0.82, 0.85, 0.89, 0.92], [0, 1, 1, 0])
@@ -97,11 +94,10 @@ export default function LegacyInterlude({
       style={{ height: isMobile ? (reduceMotion ? "290svh" : "390svh") : runwayHeight }}
       className="pointer-events-none relative w-full"
     >
-      <div className="sticky top-0 flex h-[100svh] w-full items-center justify-center overflow-hidden px-5 text-center sm:px-6">
+      <div className="sticky top-0 flex h-[100svh] w-full flex-col items-center justify-center overflow-hidden px-5 text-center sm:px-8">
         {isMobile ? (
-          /* ================= MOBILE PORTRAIT SEQUENCED LAYOUT (<= 820px) ================= */
+          /* ================= MOBILE PORTRAIT (SINGLE <h2> NODE — ZERO DUPLICATE LETTERS) ================= */
           <div className="relative flex h-full w-full items-center justify-center">
-            {/* Beat 1: Tag line */}
             <motion.div
               style={{ opacity: mTagOp, y: mTagY }}
               className="local-text-scrim absolute inset-x-0 mx-auto max-w-[86vw] px-4 py-4"
@@ -111,37 +107,26 @@ export default function LegacyInterlude({
               </p>
             </motion.div>
 
-            {/* Beat 2: Stacked THE / LEGACY / CONTINUES. (longest word <= 86vw, 0.25em -> 0.02em) */}
             <motion.div
               style={{ opacity: mTitleOp, scale: mTitleScale }}
               className="local-text-scrim absolute inset-x-0 mx-auto flex max-w-[90vw] flex-col items-center px-3 py-5"
             >
-              <div className="relative overflow-hidden py-1">
-                <h2
-                  className="font-wordmark cinema-legible flex flex-col items-center text-[clamp(1.6rem,8.4vw,2.9rem)] font-extrabold uppercase leading-[1.06] text-starlight transition-[letter-spacing] duration-[1100ms] ease-out"
-                  style={{
-                    letterSpacing: reduceMotion || entered ? "0.02em" : "0.25em",
-                  }}
-                >
-                  <span>THE</span>
-                  <span>LEGACY</span>
-                  <span>CONTINUES.</span>
-                </h2>
-
-                {!reduceMotion && entered && (
-                  <span
-                    aria-hidden="true"
-                    className="legacy-gold-sheen animate-legacy-sweep font-wordmark pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-[clamp(1.6rem,8.4vw,2.9rem)] font-extrabold uppercase leading-[1.06] tracking-[0.02em]"
-                  >
-                    <span>THE</span>
-                    <span>LEGACY</span>
-                    <span>CONTINUES.</span>
-                  </span>
-                )}
-              </div>
+              <h2
+                className={`font-wordmark cinema-legible flex flex-col items-center text-[clamp(1.6rem,8.4vw,2.9rem)] font-extrabold uppercase leading-[1.06] transition-[letter-spacing] duration-[1000ms] ease-out ${
+                  !reduceMotion && entered
+                    ? "legacy-single-sheen animate-legacy-single-sweep"
+                    : "text-starlight"
+                }`}
+                style={{
+                  letterSpacing: reduceMotion || entered ? "0.02em" : "0.24em",
+                }}
+              >
+                <span>THE</span>
+                <span>LEGACY</span>
+                <span>CONTINUES.</span>
+              </h2>
             </motion.div>
 
-            {/* Beat 3: Era handoff + sub-line */}
             <motion.div
               style={{ opacity: mEraOp, y: mEraY }}
               className="local-text-scrim absolute inset-x-0 mx-auto flex max-w-[88vw] flex-col items-center px-4 py-5"
@@ -156,7 +141,6 @@ export default function LegacyInterlude({
               </p>
             </motion.div>
 
-            {/* Beat 4: 3 gold crawl lines shown ONE AT A TIME (never overlapping) */}
             {!reduceMotion && (
               <>
                 <motion.p
@@ -181,70 +165,71 @@ export default function LegacyInterlude({
             )}
           </div>
         ) : (
-          /* ================= DESKTOP LAYOUT (> 820px — 100% UNCHANGED) ================= */
-          <motion.div
-            style={{ opacity: deskCardOpacity, scale: deskCardScale }}
-            className="local-text-scrim relative z-10 flex max-w-4xl flex-col items-center px-4 py-6"
-          >
-            <p className="font-mono-hud text-[11px] uppercase tracking-[0.32em] text-starlight/60 sm:text-xs">
-              2026 · THE STAR WARS EDITION
-            </p>
+          /* ================= DESKTOP LAYOUT (> 820px): Top 32% clear of ship, single-node 2-line title, one-by-one crawl ================= */
+          <div className="relative flex h-full w-full flex-col items-center justify-between pb-[12svh] pt-[11svh]">
+            {/* Top 32% Band: 2026 tag -> two-line THE LEGACY / CONTINUES. -> 2027 stamp */}
+            <motion.div
+              style={{ opacity: deskHeaderOp, y: deskHeaderY }}
+              className="local-text-scrim relative z-10 flex max-w-4xl flex-col items-center px-8 py-4"
+            >
+              <p className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.32em] text-starlight/80">
+                2026 · THE STAR WARS EDITION
+              </p>
 
-            <div className="relative mt-4 overflow-hidden py-1">
+              {/* Single <h2> with built-in gold gradient sweep — zero duplicate DOM text */}
               <h2
-                className="font-wordmark cinema-legible text-[clamp(1.65rem,4.9vw,4.25rem)] font-extrabold uppercase leading-[1.06] text-starlight transition-[letter-spacing] duration-[1200ms] ease-out"
+                className={`font-wordmark cinema-legible mt-3 flex flex-col items-center text-[clamp(2.2rem,4.5vw,4rem)] font-extrabold uppercase leading-[1.04] transition-[letter-spacing] duration-[1000ms] ease-out ${
+                  !reduceMotion && entered
+                    ? "legacy-single-sheen animate-legacy-single-sweep"
+                    : "text-starlight"
+                }`}
                 style={{
-                  letterSpacing: reduceMotion || entered ? "0.02em" : "0.6em",
+                  letterSpacing: reduceMotion || entered ? "0.02em" : "0.32em",
                 }}
               >
-                THE LEGACY CONTINUES.
+                <span>THE LEGACY</span>
+                <span>CONTINUES.</span>
               </h2>
 
-              {!reduceMotion && entered && (
-                <span
-                  aria-hidden="true"
-                  className="legacy-gold-sheen animate-legacy-sweep font-wordmark pointer-events-none absolute inset-0 flex items-center justify-center text-[clamp(1.65rem,4.9vw,4.25rem)] font-extrabold uppercase leading-[1.06] tracking-[0.02em]"
-                >
-                  THE LEGACY CONTINUES.
-                </span>
+              <p className="font-mono-hud cinema-legible mt-3.5 text-xs uppercase tracking-[0.36em] text-stellar">
+                2027 · DEEP SPACE
+              </p>
+            </motion.div>
+
+            {/* Lower Clear Band (below the ship): sub-line & 3 crawl lines revealed strictly one by one (>=17px, 1.5 lh) */}
+            <div className="relative flex h-24 w-full max-w-3xl items-center justify-center">
+              <motion.p
+                style={{ opacity: deskSubOp }}
+                className="local-text-scrim font-cinema cinema-legible absolute inset-x-0 mx-auto max-w-2xl px-6 py-3 text-[18px] font-light leading-[1.5] text-starlight"
+              >
+                Last year, we <strong className="font-bold text-white">fought</strong> for the galaxy.{" "}
+                Now, the <strong className="font-bold text-white">legacy</strong> enters deep space.
+              </motion.p>
+
+              {!reduceMotion && (
+                <>
+                  <motion.p
+                    style={{ opacity: deskCrawl0Op }}
+                    className="local-text-scrim font-cinema cinema-legible absolute inset-x-0 mx-auto max-w-2xl px-6 py-3 text-[18px] font-medium leading-[1.5] text-stellarlight"
+                  >
+                    {CRAWL_LINES[0]}
+                  </motion.p>
+                  <motion.p
+                    style={{ opacity: deskCrawl1Op }}
+                    className="local-text-scrim font-cinema cinema-legible absolute inset-x-0 mx-auto max-w-2xl px-6 py-3 text-[18px] font-medium leading-[1.5] text-stellarlight"
+                  >
+                    {CRAWL_LINES[1]}
+                  </motion.p>
+                  <motion.p
+                    style={{ opacity: deskCrawl2Op }}
+                    className="local-text-scrim font-cinema cinema-legible absolute inset-x-0 mx-auto max-w-2xl px-6 py-3 text-[18px] font-medium leading-[1.5] text-stellarlight"
+                  >
+                    {CRAWL_LINES[2]}
+                  </motion.p>
+                </>
               )}
             </div>
-
-            <p className="font-mono-hud mt-4 text-xs uppercase tracking-[0.36em] text-stellar sm:text-sm">
-              2027 · DEEP SPACE
-            </p>
-
-            <p className="font-cinema cinema-legible mt-5 max-w-2xl text-[15px] font-extralight leading-relaxed text-starlight/90 sm:text-xl">
-              Last year, we <strong className="font-bold text-white">fought</strong> for the galaxy.
-              Now, the <strong className="font-bold text-white">legacy</strong> enters deep space.
-            </p>
-
-            {!reduceMotion && (
-              <div
-                className="mt-7 h-24 w-full max-w-xl overflow-hidden"
-                style={{
-                  perspective: "340px",
-                  WebkitMaskImage:
-                    "linear-gradient(180deg, transparent 0%, rgba(0,0,0,1) 24%, rgba(0,0,0,1) 76%, transparent 100%)",
-                  maskImage:
-                    "linear-gradient(180deg, transparent 0%, rgba(0,0,0,1) 24%, rgba(0,0,0,1) 76%, transparent 100%)",
-                }}
-              >
-                <motion.div
-                  style={{
-                    y: deskCrawlY,
-                    opacity: deskCrawlOpacity,
-                    rotateX: 28,
-                  }}
-                  className="space-y-2 text-center font-cinema text-sm font-medium leading-snug tracking-[0.04em] text-stellar sm:text-[15px]"
-                >
-                  {CRAWL_LINES.map((line, i) => (
-                    <p key={i}>{line}</p>
-                  ))}
-                </motion.div>
-              </div>
-            )}
-          </motion.div>
+          </div>
         )}
       </div>
     </section>

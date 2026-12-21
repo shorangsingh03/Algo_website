@@ -16,7 +16,7 @@ export type FrameSet = {
   count: number
 }
 
-export const VERSION = MEDIA_CONFIG.version // "v5"
+export const VERSION = MEDIA_CONFIG.version // "v6"
 
 function makeSet(
   id: FrameSet["id"],

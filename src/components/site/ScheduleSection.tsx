@@ -1,5 +1,7 @@
 import { motion } from "framer-motion"
+import { ArrowUpRight, Instagram } from "lucide-react"
 import { EVENTS, FESTIVAL } from "@/content/algorhythm"
+import { spaceAudio } from "@/lib/audio"
 
 const isPublished = (val: string) => {
   const clean = val.trim().toUpperCase()
@@ -23,54 +25,54 @@ export default function ScheduleSection() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: 0.25 }}
         transition={{ duration: 0.75, ease: [0.16, 1, 0.3, 1] }}
-        className="relative z-10 mx-auto grid w-full max-w-[1360px] grid-cols-1 gap-12 lg:grid-cols-12"
+        className="relative z-10 mx-auto w-full max-w-[1360px]"
       >
-        <div className="local-text-scrim lg:col-span-5">
-          <span className="font-mono-hud text-[11px] uppercase tracking-[0.3em] text-stellar">
-            V · Launch Manifest
-          </span>
-          <h2 className="mobile-headline font-cinema cinema-legible mt-4 text-[clamp(2rem,4.4vw,3.4rem)] font-extralight leading-[1.1] tracking-[-0.02em] text-starlight">
-            One launch <strong className="font-bold text-white">window</strong>.
-          </h2>
+        {showScheduleTable ? (
+          <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
+            <div className="local-text-scrim lg:col-span-5">
+              <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
+                V · Launch Manifest
+              </span>
+              <h2 className="mobile-headline font-cinema cinema-legible mt-4 text-[clamp(2rem,4.4vw,3.4rem)] font-extralight leading-[1.1] tracking-[-0.02em] text-starlight">
+                One launch <strong className="font-bold text-white">window</strong>.
+              </h2>
 
-          <dl className="torch-ui mt-8 border-t border-starlight/20">
-            <div className="border-b border-starlight/[0.16] py-4">
-              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/75">
-                Date
-              </dt>
-              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
-                {FESTIVAL.dateLabel}
-              </dd>
+              <dl className="mt-8 border-t border-starlight/25">
+                <div className="border-b border-starlight/[0.18] py-4">
+                  <dt className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/80">
+                    Date
+                  </dt>
+                  <dd className="cinema-legible mt-1 text-xl font-medium text-starlight md:text-2xl">
+                    {FESTIVAL.dateLabel}
+                  </dd>
+                </div>
+                <div className="border-b border-starlight/[0.18] py-4">
+                  <dt className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/80">
+                    Start Time
+                  </dt>
+                  <dd className="cinema-legible mt-1 text-xl font-medium text-starlight md:text-2xl">
+                    {FESTIVAL.startTime} {FESTIVAL.timeZone}
+                  </dd>
+                </div>
+                <div className="border-b border-starlight/[0.18] py-4">
+                  <dt className="font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/80">
+                    Campus Venue
+                  </dt>
+                  <dd className="cinema-legible mt-1 text-lg font-medium text-starlight md:text-xl">
+                    {FESTIVAL.organisation}, {FESTIVAL.campusAddress}
+                  </dd>
+                </div>
+              </dl>
             </div>
-            <div className="border-b border-starlight/[0.16] py-4">
-              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/75">
-                Start Time
-              </dt>
-              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
-                {FESTIVAL.startTime} {FESTIVAL.timeZone}
-              </dd>
-            </div>
-            <div className="border-b border-starlight/[0.16] py-4">
-              <dt className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-starlight/75">
-                Campus Venue
-              </dt>
-              <dd className="cinema-legible mt-1 text-base font-medium text-starlight">
-                {FESTIVAL.organisation}, {FESTIVAL.campusAddress}
-              </dd>
-            </div>
-          </dl>
-        </div>
 
-        <div className="local-text-scrim lg:col-span-7">
-          {showScheduleTable ? (
-            <>
-              <div className="font-mono-hud flex items-center justify-between gap-4 border-b border-starlight/20 pb-3 text-[11px] uppercase tracking-[0.2em] text-starlight/75">
+            <div className="local-text-scrim lg:col-span-7">
+              <div className="font-mono-hud flex items-center justify-between gap-4 border-b border-starlight/25 pb-3 text-xs uppercase tracking-[0.2em] text-starlight/80">
                 <span className="flex-1">Event</span>
                 {hasRealSlot && <span className="text-right">Slot</span>}
                 {hasRealVenue && <span className="w-24 text-right sm:w-32">Venue</span>}
               </div>
 
-              <ul className="torch-ui divide-y divide-starlight/[0.16]">
+              <ul className="divide-y divide-starlight/[0.18]">
                 {EVENTS.map((ev, idx) => (
                   <li
                     key={ev.id}
@@ -78,10 +80,10 @@ export default function ScheduleSection() {
                     className="flex min-h-[48px] scroll-mt-28 items-baseline justify-between gap-4 py-3.5"
                   >
                     <span className="min-w-0 flex-1 truncate">
-                      <span className="font-mono-hud mr-3 text-[11px] text-starlight/60">
+                      <span className="font-mono-hud mr-3 text-xs text-starlight/65">
                         0{idx + 1}
                       </span>
-                      <span className="cinema-legible text-[15px] font-medium text-starlight sm:text-base">
+                      <span className="cinema-legible text-[15px] font-medium text-starlight md:text-[17px]">
                         {ev.name}
                       </span>
                     </span>
@@ -100,21 +102,77 @@ export default function ScheduleSection() {
                   </li>
                 ))}
               </ul>
-            </>
-          ) : (
-            <div className="flex h-full flex-col justify-center border-y border-starlight/[0.16] py-10">
-              <span className="font-mono-hud text-[11px] uppercase tracking-[0.26em] text-stellar">
-                Event Timings &amp; Arena Rooms
-              </span>
-              <p className="font-cinema cinema-legible mt-3 text-2xl font-extralight text-starlight sm:text-3xl">
-                Schedule drops soon.
-              </p>
-              <p className="cinema-legible mt-3 max-w-[44ch] text-[15px] text-starlight/80">
-                Round-wise slots and campus room allocations will publish here once finalized by the Technical Council.
-              </p>
             </div>
-          )}
-        </div>
+          </div>
+        ) : (
+          /* Balanced, Monumental Manifest while slots are TBA — zero dead whitespace */
+          <div className="local-text-scrim mx-auto max-w-5xl">
+            <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
+              V · Launch Manifest
+            </span>
+
+            <h2 className="mobile-headline font-cinema cinema-legible mt-4 text-[clamp(2rem,4.6vw,3.6rem)] font-extralight leading-[1.1] tracking-[-0.02em] text-starlight">
+              One launch <strong className="font-bold text-white">window</strong>.
+            </h2>
+
+            {/* Large Date, Time & Campus Venue Row */}
+            <dl className="mt-10 grid grid-cols-1 gap-8 border-y border-starlight/25 py-8 md:grid-cols-3">
+              <div>
+                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+                  Launch Date
+                </dt>
+                <dd className="font-cinema cinema-legible mt-2 text-2xl font-semibold text-white md:text-3xl">
+                  {FESTIVAL.dateLabel}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+                  Reporting Time
+                </dt>
+                <dd className="font-cinema cinema-legible mt-2 text-2xl font-semibold text-white md:text-3xl">
+                  {FESTIVAL.startTime} {FESTIVAL.timeZone}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="font-mono-hud text-xs uppercase tracking-[0.22em] text-starlight/80">
+                  Campus Venue
+                </dt>
+                <dd className="font-cinema cinema-legible mt-2 text-xl font-semibold leading-snug text-white md:text-2xl">
+                  {FESTIVAL.organisation}
+                  <span className="mt-1 block text-[15px] font-normal text-starlight/85 md:text-[17px]">
+                    {FESTIVAL.campusAddress}
+                  </span>
+                </dd>
+              </div>
+            </dl>
+
+            {/* Schedule Drops Soon + Instagram CTA */}
+            <div className="mt-8 flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
+              <div>
+                <p className="font-cinema cinema-legible text-xl font-medium text-starlight md:text-2xl">
+                  Schedule drops soon.
+                </p>
+                <p className="cinema-legible mt-1.5 max-w-[48ch] text-[15px] text-starlight/85 md:text-[17px]">
+                  Round-wise slots and campus room allocations publish first on the Technical Council feed.
+                </p>
+              </div>
+
+              <a
+                href={FESTIVAL.social.instagram}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => spaceAudio.onUi("tick")}
+                className="font-mono-hud inline-flex min-h-[48px] shrink-0 items-center gap-2.5 border border-starlight/45 px-5 text-xs uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellarlight"
+              >
+                <Instagram className="h-4 w-4 text-stellar" />
+                <span>Get the schedule on Instagram</span>
+                <ArrowUpRight className="h-4 w-4 text-stellar" />
+              </a>
+            </div>
+          </div>
+        )}
       </motion.div>
     </section>
   )
