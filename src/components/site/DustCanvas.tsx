@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 import { SCENE_GRADES, type SceneGrade } from "@/config/media"
-import { subscribeFrameTelemetry } from "@/lib/frames"
+import { subscribeBeatEvents, subscribeFrameTelemetry } from "@/lib/frames"
 import { spaceAudio } from "@/lib/audio"
 
 interface DustParticle {
@@ -13,14 +13,49 @@ interface DustParticle {
   depth: number
 }
 
+interface EmberParticle {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  r: number
+  life: number
+}
+
 export default function DustCanvas() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const sceneGradeRef = useRef<SceneGrade>(SCENE_GRADES.hero)
   const pointerNormRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const emberBurstUntilRef = useRef<number>(0)
+  const emberPoolRef = useRef<EmberParticle[]>([])
 
   useEffect(() => {
     return subscribeFrameTelemetry(({ sceneGrade }) => {
       sceneGradeRef.current = sceneGrade
+    })
+  }, [])
+
+  // Spawn 2-second impact ember burst when the Impact beat hits (no extra canvas, zero extra GPU layer)
+  useEffect(() => {
+    return subscribeBeatEvents((ev) => {
+      if (ev.type !== "impact") return
+      const now = performance.now()
+      emberBurstUntilRef.current = now + 2100
+      const isMobile =
+        window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
+      const emberCount = isMobile ? 28 : 48
+      emberPoolRef.current = Array.from({ length: emberCount }, () => {
+        const angle = Math.random() * Math.PI * 2
+        const speed = 0.0012 + Math.random() * 0.0042
+        return {
+          x: 0.5 + (Math.random() - 0.5) * 0.08,
+          y: 0.48 + (Math.random() - 0.5) * 0.08,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 0.0008,
+          r: 1.1 + Math.random() * 2.0,
+          life: 1,
+        }
+      })
     })
   }, [])
 
@@ -41,7 +76,6 @@ export default function DustCanvas() {
 
     const isMobile =
       window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
-    // Phones strictly <= 60 particles (56) at ~30fps (33ms interval) to protect battery & thermals
     const count = isMobile ? 56 : 108
     const minFrameMs = isMobile ? 33 : 0
 
@@ -109,6 +143,26 @@ export default function DustCanvas() {
             ctx.fillStyle = `rgba(${rgb}, ${(p.alpha * currentOpacity).toFixed(3)})`
             ctx.beginPath()
             ctx.arc(drawX, drawY, p.r, 0, Math.PI * 2)
+            ctx.fill()
+          }
+        }
+
+        // Draw active 2-second Impact embers
+        if (now < emberBurstUntilRef.current && emberPoolRef.current.length > 0) {
+          const remaining = Math.max(0, (emberBurstUntilRef.current - now) / 2100)
+          const embers = emberPoolRef.current
+          for (let i = 0; i < embers.length; i++) {
+            const e = embers[i]
+            e.x += e.vx
+            e.y += e.vy
+            e.vx *= 0.985
+            e.vy = e.vy * 0.985 - 0.00004
+            const a = Math.min(0.95, remaining * 1.15)
+            ctx.fillStyle = i % 3 === 0
+              ? `rgba(255, 240, 210, ${a.toFixed(3)})`
+              : `rgba(255, 148, 66, ${a.toFixed(3)})`
+            ctx.beginPath()
+            ctx.arc(e.x * w, e.y * h, e.r * (0.55 + remaining * 0.45), 0, Math.PI * 2)
             ctx.fill()
           }
         }

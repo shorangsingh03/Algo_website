@@ -29,11 +29,10 @@ export default function GallerySection() {
   }, [])
 
   const scrollTrack = (dir: number) => {
-    spaceAudio.playChirp(740)
-    trackRef.current?.scrollBy({ left: dir * 420, behavior: "smooth" })
+    spaceAudio.onUi("swish")
+    trackRef.current?.scrollBy({ left: dir * 440, behavior: "smooth" })
   }
 
-  // Touch-only drag-torch over the gallery strip (zero React re-renders)
   const updateTouchTorch = (clientX: number, clientY: number, show: boolean) => {
     if (liteMode) return
     const wrap = trackWrapRef.current
@@ -57,109 +56,118 @@ export default function GallerySection() {
       id="gallery"
       data-frame-start="352"
       data-frame-end="374"
-      className="cv-section relative flex min-h-[100svh] flex-col justify-center pb-28 pt-32"
+      className="cv-section mobile-section-safe relative min-h-[155svh]"
     >
-      <div className="relative z-10 mx-auto w-full max-w-[1360px] px-6 sm:px-10 lg:px-16">
-        <div className="local-text-scrim torch-ui mb-10 flex flex-wrap items-end justify-between gap-4 border-b border-starlight/16 pb-5">
-          <div>
-            <span className="font-mono-hud text-[11px] uppercase tracking-[0.3em] text-stellar">
-              V · Archive
-            </span>
-            <h2 className="font-cinema cinema-legible mt-2 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
-              From the <strong className="font-bold text-white">arena</strong> floor.
-            </h2>
-          </div>
+      {/* Dedicated sticky 4s runway viewport so the Arena Floor archive breathes cleanly */}
+      <div className="sticky top-0 flex min-h-[100svh] flex-col justify-center pb-16 pt-28">
+        <div className="relative z-10 mx-auto w-full max-w-[1360px] px-5 sm:px-10 lg:px-16">
+          <div className="local-text-scrim mb-9 flex flex-wrap items-end justify-between gap-4 border-b border-starlight/[0.18] pb-5">
+            <div>
+              <span className="font-mono-hud text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
+                V · Archive
+              </span>
+              <h2 className="mobile-headline font-cinema cinema-legible mt-2 text-2xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
+                From the <strong className="font-bold text-white">arena</strong> floor.
+              </h2>
+            </div>
 
-          <div className="flex items-center gap-3">
-            <span className="font-mono-hud hidden text-[11px] uppercase tracking-[0.2em] text-starlight/70 sm:inline">
-              20 Frames
-            </span>
-            <button
-              type="button"
-              onClick={() => scrollTrack(-1)}
-              aria-label="Scroll gallery left"
-              className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollTrack(1)}
-              aria-label="Scroll gallery right"
-              className="inline-flex h-11 w-11 items-center justify-center border border-starlight/25 text-starlight transition hover:border-stellar hover:text-stellar"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
+            <div className="flex items-center gap-3">
+              <span className="font-mono-hud hidden text-xs uppercase tracking-[0.2em] text-starlight/80 sm:inline">
+                20 Frames · Swipe or click
+              </span>
+              <button
+                type="button"
+                onClick={() => scrollTrack(-1)}
+                aria-label="Scroll gallery left"
+                className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollTrack(1)}
+                aria-label="Scroll gallery right"
+                className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 text-starlight transition hover:border-stellar hover:text-stellar"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Bright, crisp 800px WebP strip with desktop Torch & touch drag-torch */}
-      <div
-        ref={trackWrapRef}
-        onPointerDown={(e) => {
-          if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
-        }}
-        onPointerMove={(e) => {
-          if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
-        }}
-        onPointerUp={hideTouchTorch}
-        onPointerCancel={hideTouchTorch}
-        className="relative z-10"
-      >
-        {!liteMode && (
-          <div
-            ref={touchTorchRef}
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
-            style={{
-              mixBlendMode: "screen",
-              background:
-                "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.22) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
-            }}
-          />
-        )}
-
+        {/* Bright, 100% opaque 800px WebP tiles — zero dark veil or torch dim mask */}
         <div
-          ref={trackRef}
-          onMouseLeave={() => setHoveredIdx(null)}
-          className="torch-ui no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto px-6 pb-4 sm:px-10 lg:px-[max(4rem,calc((100vw-1360px)/2+4rem))]"
+          ref={trackWrapRef}
+          onPointerDown={(e) => {
+            if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
+          }}
+          onPointerMove={(e) => {
+            if (e.pointerType === "touch") updateTouchTorch(e.clientX, e.clientY, true)
+          }}
+          onPointerUp={hideTouchTorch}
+          onPointerCancel={hideTouchTorch}
+          className="relative z-10"
         >
-          {GALLERY.map((item, index) => {
-            const isLit = hoveredIdx === null || hoveredIdx === index
-            return (
-              <button
-                key={item.src}
-                type="button"
-                onMouseEnter={() => setHoveredIdx(index)}
-                onFocus={() => setHoveredIdx(index)}
-                onClick={() => {
-                  spaceAudio.playChirp(900)
-                  setOpenIndex(index)
-                }}
-                className="group relative w-[78vw] shrink-0 snap-start overflow-hidden bg-[#050505] text-left sm:w-[360px] md:w-[420px]"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden border border-starlight/16">
-                  <img
-                    src={item.src}
-                    alt={item.alt}
-                    width={800}
-                    height={500}
-                    loading="lazy"
-                    decoding="async"
-                    className={`h-full w-full object-cover transition-all duration-500 ${
-                      isLit
-                        ? "scale-[1.02] opacity-100"
-                        : "opacity-55 group-hover:opacity-100"
+          {!liteMode && (
+            <div
+              ref={touchTorchRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-20 opacity-0 transition-opacity duration-300"
+              style={{
+                mixBlendMode: "soft-light",
+                background:
+                  "radial-gradient(circle 190px at var(--tx, 50%) var(--ty, 50%), rgba(var(--torch-rgb), 0.24) 0%, rgba(var(--torch-rgb), 0.06) 46%, rgba(0,0,0,0) 100%)",
+              }}
+            />
+          )}
+
+          <div
+            ref={trackRef}
+            onMouseLeave={() => setHoveredIdx(null)}
+            className="no-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto px-5 pb-4 sm:px-10 lg:px-[max(4rem,calc((100vw-1360px)/2+4rem))]"
+          >
+            {GALLERY.map((item, index) => {
+              const isLit = hoveredIdx === null || hoveredIdx === index
+              return (
+                <button
+                  key={item.src}
+                  type="button"
+                  onMouseEnter={() => setHoveredIdx(index)}
+                  onFocus={() => setHoveredIdx(index)}
+                  onClick={() => {
+                    spaceAudio.onUi("tick")
+                    setOpenIndex(index)
+                  }}
+                  className="group relative w-[80vw] shrink-0 snap-start overflow-hidden bg-[#050505] text-left sm:w-[390px] md:w-[440px]"
+                >
+                  <div
+                    className={`relative aspect-[16/10] overflow-hidden border transition-colors duration-300 ${
+                      hoveredIdx === index
+                        ? "border-stellar shadow-[0_18px_48px_rgba(0,0,0,0.8)]"
+                        : "border-starlight/25"
                     }`}
-                  />
-                  <span className="font-mono-hud cinema-legible absolute bottom-3 left-3 text-[11px] tracking-[0.2em] text-starlight">
-                    {String(index + 1).padStart(2, "0")}
-                  </span>
-                </div>
-              </button>
-            )
-          })}
+                  >
+                    <img
+                      src={item.src}
+                      alt={item.alt}
+                      width={800}
+                      height={500}
+                      loading="lazy"
+                      decoding="async"
+                      className={`h-full w-full object-cover transition-all duration-400 ${
+                        isLit
+                          ? "scale-[1.02] opacity-100"
+                          : "opacity-85 group-hover:opacity-100"
+                      }`}
+                    />
+                    <span className="font-mono-hud cinema-legible absolute bottom-3 left-3.5 text-xs tracking-[0.2em] text-white">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
         </div>
       </div>
 

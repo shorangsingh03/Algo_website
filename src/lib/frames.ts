@@ -8,6 +8,7 @@ import {
   type SceneKey,
   type SceneRange,
 } from "@/config/media"
+import { getBeatForFrame, type BeatFlashKind } from "@/config/beats"
 
 export type FrameSet = {
   id: "landscape" | "portrait" | "portrait-lite"
@@ -48,8 +49,12 @@ export { SCENE_GRADES, STORY_SECTORS }
 export type { SceneGrade, SceneKey }
 export type StorySector = SceneRange
 
+export type LimiterState = "FREE" | "RATE_CAPPED" | "DWELL_HOLD" | "SKIPPED"
+
 export interface FrameTelemetry {
   frame: number
+  displayedFrame: number
+  targetFrame: number
   progress: number
   velocity: number
   isLetterbox: boolean
@@ -57,10 +62,48 @@ export interface FrameTelemetry {
   nearSeam: boolean
   sceneKey: SceneKey
   sceneGrade: SceneGrade
+  beatId: string
+  beatLabel: string
+  beatProgress: number
+  beatElapsedMs: number
+  beatMinDwellMs: number
+  beatMaxFps: number
+  limiterState: LimiterState
 }
 
+export type BeatVisualEvent =
+  | { type: "flash"; kind: BeatFlashKind; durationMs: number }
+  | { type: "impact" }
+
 type FrameListener = (t: FrameTelemetry) => void
+type BeatEventListener = (e: BeatVisualEvent) => void
+
 const frameListeners = new Set<FrameListener>()
+const beatEventListeners = new Set<BeatEventListener>()
+
+let lastTelemetry: FrameTelemetry = {
+  frame: 0,
+  displayedFrame: 0,
+  targetFrame: 0,
+  progress: 0,
+  velocity: 0,
+  isLetterbox: false,
+  isImpact: false,
+  nearSeam: false,
+  sceneKey: "hero",
+  sceneGrade: SCENE_GRADES.hero,
+  beatId: "hero",
+  beatLabel: "I · Prologue & Hero",
+  beatProgress: 0,
+  beatElapsedMs: 0,
+  beatMinDwellMs: 0,
+  beatMaxFps: 36,
+  limiterState: "FREE",
+}
+
+export function getLatestFrameTelemetry(): FrameTelemetry {
+  return lastTelemetry
+}
 
 export function subscribeFrameTelemetry(fn: FrameListener): () => void {
   frameListeners.add(fn)
@@ -70,7 +113,19 @@ export function subscribeFrameTelemetry(fn: FrameListener): () => void {
 }
 
 export function emitFrameTelemetry(t: FrameTelemetry) {
+  lastTelemetry = t
   for (const fn of frameListeners) fn(t)
+}
+
+export function subscribeBeatEvents(fn: BeatEventListener): () => void {
+  beatEventListeners.add(fn)
+  return () => {
+    beatEventListeners.delete(fn)
+  }
+}
+
+export function emitBeatEvent(e: BeatVisualEvent) {
+  for (const fn of beatEventListeners) fn(e)
 }
 
 export const getSceneGradeForFrame = (frameIndex: number): SceneGrade =>
@@ -86,6 +141,8 @@ export function getFocusXForFrame(frameIndex: number): number {
     PORTRAIT_FOCUS_STOPS[PORTRAIT_FOCUS_STOPS.length - 1]
   return stop.focusX
 }
+
+export { getBeatForFrame }
 
 export const frameUrl = (set: FrameSet, index: number) =>
   `${set.base}${String(index + 1).padStart(3, "0")}${set.ext}`

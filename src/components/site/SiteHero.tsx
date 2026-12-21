@@ -6,24 +6,62 @@ import { spaceAudio } from "@/lib/audio"
 import CountdownTimer from "@/components/ui/CountdownTimer"
 
 type HeroStage = "idle" | "prologue" | "hero"
+const INTRO_SEEN_KEY = "algorhythm_intro_seen_v1"
+
+function readIntroSeen(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1"
+  } catch {
+    return false
+  }
+}
 
 export default function SiteHero({ ignited }: { ignited: boolean }) {
   const [stage, setStage] = useState<HeroStage>("idle")
+  const [showIdleHint, setShowIdleHint] = useState(false)
+  const [isReturning] = useState<boolean>(() => readIntroSeen())
 
   useEffect(() => {
     if (!ignited) return
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
-    if (reduceMotion) {
-      setStage("hero")
-      return
+
+    // Returning visitors (sessionStorage) or reduced-motion skip the prologue hold completely
+    if (reduceMotion || isReturning) {
+      const tFast = window.setTimeout(() => setStage("hero"), reduceMotion ? 200 : 1150)
+      return () => window.clearTimeout(tFast)
     }
-    const tPrologue = window.setTimeout(() => setStage("prologue"), 1750)
-    const tHero = window.setTimeout(() => setStage("hero"), 3550)
+
+    // First-visit timing contract:
+    // Prologue enters at 1.65s (0.6s fade-in + 1.6s full hold = 2.2s, then 0.6s AnimatePresence exit = 2.8s total)
+    const tPrologue = window.setTimeout(() => setStage("prologue"), 1650)
+    const tHero = window.setTimeout(() => setStage("hero"), 3850)
     return () => {
       window.clearTimeout(tPrologue)
       window.clearTimeout(tHero)
     }
-  }, [ignited])
+  }, [ignited, isReturning])
+
+  // Subtle animated scroll hint after 3s idle on the hero (hides immediately once the user scrolls)
+  useEffect(() => {
+    if (stage !== "hero") return
+    let timer = window.setTimeout(() => {
+      if (window.scrollY < 24) setShowIdleHint(true)
+    }, 3000)
+
+    const onScroll = () => {
+      if (window.scrollY >= 24) {
+        window.clearTimeout(timer)
+        setShowIdleHint(false)
+      }
+    }
+
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener("scroll", onScroll)
+    }
+  }, [stage])
 
   return (
     <section
@@ -33,15 +71,15 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
       className="relative flex min-h-[100svh] w-full flex-col justify-end overflow-x-clip px-5 pb-10 pt-24 sm:min-h-[112svh] sm:px-10 sm:pb-16 sm:pt-28 lg:px-16"
       style={{ paddingTop: "calc(5.5rem + env(safe-area-inset-top, 0px))" }}
     >
-      {/* Strict state machine: prologue exits completely (opacity 0 & unmounted) BEFORE hero enters */}
+      {/* Strict state machine: prologue fades out completely (0.6s) BEFORE hero enters */}
       <AnimatePresence mode="wait">
         {stage === "prologue" && (
           <motion.div
             key="hero-prologue"
-            initial={{ opacity: 0, scale: 0.98 }}
+            initial={{ opacity: 0, scale: 0.985 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.02 }}
-            transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+            exit={{ opacity: 0, scale: 1.015 }}
+            transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             className="pointer-events-none fixed inset-0 z-20 flex items-center justify-center px-5 text-center"
           >
             <p className="local-text-scrim font-cinema cinema-legible max-w-[34ch] px-6 py-5 text-[clamp(1.3rem,5.4vw,2.6rem)] font-extralight leading-[1.35] tracking-[-0.01em] text-starlight sm:max-w-3xl">
@@ -58,7 +96,7 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: 0.85, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
             className="mx-auto w-full max-w-[1400px]"
           >
             <div className="local-text-scrim max-w-full lg:max-w-[56vw]">
@@ -113,10 +151,13 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
               <a
                 href="#about"
                 onClick={() => spaceAudio.onUi("tick")}
-                className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-starlight/85 transition hover:text-stellarlight md:text-xs md:tracking-[0.24em]"
+                className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-starlight/90 transition hover:text-stellarlight md:text-xs md:tracking-[0.24em]"
               >
-                <span>Scroll</span>
-                <ArrowDown aria-hidden="true" className="h-3.5 w-3.5 text-stellar" />
+                <span>{showIdleHint ? "Scroll to enter orbit" : "Scroll"}</span>
+                <ArrowDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 text-stellar ${showIdleHint ? "animate-scroll-hint" : ""}`}
+                />
               </a>
             </div>
           </motion.div>

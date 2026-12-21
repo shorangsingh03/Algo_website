@@ -7,7 +7,8 @@ import { useSiteExperience } from "@/lib/factionContext"
 
 const CONCURRENCY = 6
 const SAFETY_MS = 8000
-const READY_AFTER = MEDIA_CONFIG.preloadCount // strictly first 60 frames before ENTER
+const READY_AFTER = MEDIA_CONFIG.preloadCount
+const INTRO_SEEN_KEY = "algorhythm_intro_seen_v1"
 
 function detectTouch(): boolean {
   if (typeof window === "undefined") return false
@@ -17,14 +18,24 @@ function detectTouch(): boolean {
   )
 }
 
+function readIntroSeen(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
 export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean) => void }) {
   const { liteMode } = useSiteExperience()
   const [progress, setProgress] = useState(0)
   const [ready, setReady] = useState(false)
   const [phase, setPhase] = useState<"loading" | "igniting" | "gone">("loading")
   const [isTouchOrMobile, setIsTouchOrMobile] = useState<boolean>(() => detectTouch())
+  // Read returning-visitor state once on mount (before we mark sessionStorage after reveal starts)
+  const [isReturning] = useState<boolean>(() => readIntroSeen())
 
-  // Remove inline HTML #boot-loader on the exact frame React paints SiteLoader (zero blank gap!)
   useLayoutEffect(() => {
     document.getElementById("boot-loader")?.remove()
   }, [])
@@ -42,7 +53,6 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
   useEffect(() => {
     void spaceAudio.preloadFirstCue()
 
-    // Uses portrait-lite/v5 in lite mode or portrait/v5 on capable phones -> well under 1.5MB before ENTER
     const set = activeSet(liteMode)
     const step = liteMode ? 2 : 1
     const priorityIndices: number[] = []
@@ -131,13 +141,26 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
     }
   }, [liteMode])
 
+  const revealTotalMs = isReturning ? 1400 : 2800
+  const speedScale = isReturning ? 0.5 : 1
+
   const triggerReveal = (withAudio: boolean) => {
     if (phase !== "loading") return
     spaceAudio.onIgnite(withAudio)
     onIgnite(withAudio)
     document.documentElement.style.overflow = ""
     setPhase("igniting")
-    window.setTimeout(() => setPhase("gone"), 2800)
+
+    // Mark sessionStorage after FrameBackdrop & SiteHero have read initial returning state
+    window.setTimeout(() => {
+      try {
+        window.sessionStorage.setItem(INTRO_SEEN_KEY, "1")
+      } catch {
+        // ignore private-mode storage errors
+      }
+    }, 600)
+
+    window.setTimeout(() => setPhase("gone"), revealTotalMs)
   }
 
   useEffect(() => {
@@ -172,12 +195,16 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
         aria-hidden="true"
         initial={{ opacity: 1 }}
         animate={{ opacity: igniting ? 0 : 1 }}
-        transition={{ duration: 1.35, delay: igniting ? 1.15 : 0, ease: [0.22, 1, 0.36, 1] }}
+        transition={{
+          duration: 1.35 * speedScale,
+          delay: igniting ? 1.15 * speedScale : 0,
+          ease: [0.22, 1, 0.36, 1],
+        }}
         className="absolute inset-0 bg-[#050505]"
       />
 
       <div
-        className={`font-mono-hud pointer-events-none fixed inset-5 z-10 flex flex-col justify-between text-[11px] uppercase tracking-[0.18em] text-starlight/70 transition-opacity duration-500 sm:inset-10 sm:tracking-[0.22em] ${
+        className={`font-mono-hud pointer-events-none fixed inset-5 z-10 flex flex-col justify-between text-[11px] uppercase tracking-[0.18em] text-starlight/70 transition-opacity duration-500 sm:inset-10 sm:tracking-[0.22em] md:text-xs ${
           igniting ? "opacity-0" : "opacity-100"
         }`}
         style={{
@@ -212,7 +239,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
           <svg
             viewBox="0 0 360 360"
             aria-hidden="true"
-            className={`astrolabe-cw pointer-events-none absolute inset-0 h-full w-full transition-all duration-700 ${
+            className={`astrolabe-cw pointer-events-none absolute inset-0 h-full w-full transition-all duration-500 ${
               igniting ? outerRingExit : "opacity-100"
             }`}
           >
@@ -237,7 +264,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
           <svg
             viewBox="0 0 260 260"
             aria-hidden="true"
-            className={`astrolabe-ccw pointer-events-none absolute h-[66%] w-[66%] transition-all duration-700 ${
+            className={`astrolabe-ccw pointer-events-none absolute h-[66%] w-[66%] transition-all duration-500 ${
               igniting ? innerRingExit : "opacity-100"
             }`}
           >
@@ -257,7 +284,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   ? { scaleX: [0.08, 1.15, isTouchOrMobile ? 1.5 : 3.8], opacity: [0.4, 1, 0] }
                   : { scaleX: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
               }
-              transition={{ duration: igniting ? 1.15 : 0.35, delay: igniting ? 0.15 : 0, ease: [0.16, 1, 0.3, 1] }}
+              transition={{
+                duration: igniting ? 1.15 * speedScale : 0.35,
+                delay: igniting ? 0.15 * speedScale : 0,
+                ease: [0.16, 1, 0.3, 1],
+              }}
               className="absolute h-[1.5px] w-56 sm:w-64"
               style={{
                 background:
@@ -271,7 +302,11 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   ? { scaleY: [0.08, 1.1, isTouchOrMobile ? 1.45 : 2.8], opacity: [0.4, 1, 0] }
                   : { scaleY: 0.06 + progress * 0.12, opacity: 0.25 + progress * 0.25 }
               }
-              transition={{ duration: igniting ? 1.1 : 0.35, delay: igniting ? 0.18 : 0, ease: [0.16, 1, 0.3, 1] }}
+              transition={{
+                duration: igniting ? 1.1 * speedScale : 0.35,
+                delay: igniting ? 0.18 * speedScale : 0,
+                ease: [0.16, 1, 0.3, 1],
+              }}
               className="absolute h-56 w-[1.5px] sm:h-64"
               style={{
                 background:
@@ -283,21 +318,21 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                 <motion.span
                   initial={{ scaleX: 0.05, opacity: 0, rotate: 45 }}
                   animate={{ scaleX: [0.05, 0.85, 1.5], opacity: [0, 0.7, 0], rotate: 45 }}
-                  transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 0.95 * speedScale, delay: 0.22 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute h-px w-44 sm:w-48"
                   style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
                 />
                 <motion.span
                   initial={{ scaleX: 0.05, opacity: 0, rotate: -45 }}
                   animate={{ scaleX: [0.05, 0.85, 1.5], opacity: [0, 0.7, 0], rotate: -45 }}
-                  transition={{ duration: 0.95, delay: 0.22, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 0.95 * speedScale, delay: 0.22 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute h-px w-44 sm:w-48"
                   style={{ background: "linear-gradient(90deg, transparent, rgba(255,244,220,0.9), transparent)" }}
                 />
                 <motion.span
                   initial={{ scaleX: 0.04, scaleY: 1, opacity: 0 }}
                   animate={{ scaleX: [0.04, 1, 1.4], scaleY: [1, 2, 0.6], opacity: [0, 0.98, 0] }}
-                  transition={{ duration: 1.3, delay: 0.42, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 1.3 * speedScale, delay: 0.42 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="fixed left-0 right-0 h-[3px] w-screen"
                   style={{
                     background:
@@ -308,25 +343,30 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                 <motion.span
                   initial={{ scale: 0.1, opacity: 0, x: -2 }}
                   animate={{ scale: [0.1, ringScaleMid * 0.95, ringScaleEnd * 0.95], opacity: [0, 0.65, 0], x: -4 }}
-                  transition={{ duration: 1.15, delay: 0.64, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 1.15 * speedScale, delay: 0.64 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute h-24 w-24 rounded-full border border-[#ff6b6b] sm:h-28 sm:w-28"
                 />
                 <motion.span
                   initial={{ scale: 0.1, opacity: 0 }}
                   animate={{ scale: [0.1, ringScaleMid, ringScaleEnd], opacity: [0, 0.85, 0] }}
-                  transition={{ duration: 1.18, delay: 0.67, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 1.18 * speedScale, delay: 0.67 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute h-24 w-24 rounded-full border-[1.5px] border-[#fff7e6] sm:h-28 sm:w-28"
                 />
                 <motion.span
                   initial={{ scale: 0.1, opacity: 0, x: 2 }}
                   animate={{ scale: [0.1, ringScaleMid * 1.04, ringScaleEnd * 1.04], opacity: [0, 0.65, 0], x: 4 }}
-                  transition={{ duration: 1.2, delay: 0.7, ease: [0.16, 1, 0.3, 1] }}
+                  transition={{ duration: 1.2 * speedScale, delay: 0.7 * speedScale, ease: [0.16, 1, 0.3, 1] }}
                   className="absolute h-24 w-24 rounded-full border border-[#7cc8ff] sm:h-28 sm:w-28"
                 />
                 <motion.span
                   initial={{ scale: 0.15, opacity: 0 }}
                   animate={{ scale: [0.15, 3.2, 16, 34], opacity: [0, 0.85, 0.96, 0] }}
-                  transition={{ duration: 1.75, delay: 0.82, times: [0, 0.28, 0.56, 1], ease: [0.22, 1, 0.36, 1] }}
+                  transition={{
+                    duration: 1.75 * speedScale,
+                    delay: 0.82 * speedScale,
+                    times: [0, 0.28, 0.56, 1],
+                    ease: [0.22, 1, 0.36, 1],
+                  }}
                   className="absolute h-24 w-24 rounded-full"
                   style={{
                     background:
@@ -362,7 +402,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
                   transition={{ duration: 0.4 }}
-                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.28em] text-starlight transition group-hover:text-stellarlight"
+                  className="font-mono-hud mt-4 text-[11px] uppercase tracking-[0.28em] text-starlight transition group-hover:text-stellarlight md:text-xs"
                 >
                   Enter
                 </motion.span>
@@ -388,7 +428,7 @@ export default function SiteLoader({ onIgnite }: { onIgnite: (withAudio: boolean
             <button
               type="button"
               onClick={() => triggerReveal(false)}
-              className="font-mono-hud inline-flex min-h-[44px] items-center justify-center px-5 text-[11px] uppercase tracking-[0.22em] text-starlight/75 underline decoration-starlight/35 underline-offset-4 transition hover:text-starlight"
+              className="font-mono-hud inline-flex min-h-[44px] items-center justify-center px-5 text-[11px] uppercase tracking-[0.22em] text-starlight/75 underline decoration-starlight/35 underline-offset-4 transition hover:text-starlight md:text-xs"
             >
               Continue silently
             </button>

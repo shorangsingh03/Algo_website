@@ -1,4 +1,6 @@
 // ALGORHYTHM 2027 — Cue-Based Score, Scroll-Reactive Mix, Synthesized SFX, Phone Recovery & Beat Analyzer
+// Beat sound hooks (onIgnite, onPlunge, onLegacy, onHyperjump, onImpact, onUi) are triggered solely
+// from src/config/beats.ts via FrameBackdrop so audio and visuals share a single timing source.
 
 import { MEDIA_CONFIG } from "@/config/media"
 
@@ -64,7 +66,6 @@ function makeEqualPowerCurves(steps = 64) {
   return { fadeIn, fadeOut }
 }
 
-/** Beat-reactive overlay runs on desktop and high-end phones only */
 function isCapableForBeat(): boolean {
   if (typeof window === "undefined") return false
   const isPhone = window.innerWidth <= 820 || (window.matchMedia?.("(pointer: coarse)").matches ?? false)
@@ -116,7 +117,6 @@ class SpaceAudioEngine {
   private listeners = new Set<Listener>()
   private statusListeners = new Set<StatusListener>()
 
-  private lastFrame = 0
   private scrollVelocity = 0
   private duckUntilMs = 0
 
@@ -128,6 +128,7 @@ class SpaceAudioEngine {
 
   private sfxLastMs = {
     ignite: 0,
+    plunge: 0,
     legacy: 0,
     hyperjump: 0,
     impact: 0,
@@ -614,6 +615,7 @@ class SpaceAudioEngine {
     return this.play()
   }
 
+  /** Scroll-reactive mix only (lowpass, cue crossfade, act gain, duck recovery); SFX cues are fired solely from beats.ts */
   syncScroll(frame: number, velocity: number) {
     this.scrollVelocity = velocity
 
@@ -626,7 +628,6 @@ class SpaceAudioEngine {
       !this.musicBus ||
       !this.musicDuck
     ) {
-      this.lastFrame = frame
       return
     }
 
@@ -637,8 +638,8 @@ class SpaceAudioEngine {
     }
 
     const inPlunge = frame >= 112 && frame <= 142
-    const inHyperjump = frame >= 176 && frame <= 216
-    const inImpact = frame >= 294 && frame <= 328
+    const inHyperjump = frame >= 176 && frame <= 198
+    const inImpact = frame >= 294 && frame <= 324
     const inFinale = frame >= 374
     const inPeak = inPlunge || inHyperjump || inImpact
 
@@ -652,15 +653,6 @@ class SpaceAudioEngine {
 
     const duckTarget = performance.now() < this.duckUntilMs ? 0.6 : 1.0
     this.musicDuck.gain.setTargetAtTime(duckTarget, now, 0.16)
-
-    const steadyScroll = velocity > 0.05 && velocity < 14
-    if (steadyScroll) {
-      if (this.lastFrame < 116 && frame >= 116) this.playRiser(1.6, 0.18)
-      if (this.lastFrame < 178 && frame >= 178) this.onHyperjump()
-      if (this.lastFrame < 299 && frame >= 299) this.onImpact()
-    }
-
-    this.lastFrame = frame
   }
 
   private canFireSfx(key: keyof SpaceAudioEngine["sfxLastMs"], cooldownMs: number): boolean {
@@ -712,6 +704,28 @@ class SpaceAudioEngine {
     noise.start(now)
   }
 
+  /** Deep gravity bass swell for the 4.5s NASA Plunge beat */
+  onPlunge() {
+    if (!this.canFireSfx("plunge", 5000) || !this.ctx || !this.sfxBus) return
+    const ctx = this.ctx
+    const now = ctx.currentTime
+
+    const osc = ctx.createOscillator()
+    const g = ctx.createGain()
+    osc.type = "sine"
+    osc.frequency.setValueAtTime(64, now)
+    osc.frequency.exponentialRampToValueAtTime(34, now + 3.6)
+    g.gain.setValueAtTime(0.0001, now)
+    g.gain.linearRampToValueAtTime(0.42, now + 1.6)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 4.1)
+    osc.connect(g)
+    g.connect(this.sfxBus)
+    osc.start(now)
+    osc.stop(now + 4.2)
+
+    this.playRiser(2.4, 0.16)
+  }
+
   private playRiser(durationSec = 2.0, peakGain = 0.24) {
     if (!this.ctx || !this.sfxBus || !this.playing || this.muted || this.blocked) return
     const ctx = this.ctx
@@ -746,14 +760,15 @@ class SpaceAudioEngine {
     const ctx = this.ctx
     const now = ctx.currentTime
 
-    this.duckUntilMs = performance.now() + 2300
+    this.duckUntilMs = performance.now() + 2600
     if (this.musicDuck) {
       this.musicDuck.gain.setTargetAtTime(0.6, now, 0.14)
     }
 
     this.playRiser(2.0, 0.2)
 
-    const hitAt = now + 0.55
+    // Boom lands right as "THE LEGACY CONTINUES." enters after 1.2s ship reveal
+    const hitAt = now + 1.15
     const osc = ctx.createOscillator()
     const g = ctx.createGain()
     osc.type = "sine"
@@ -772,11 +787,11 @@ class SpaceAudioEngine {
     if (!this.canFireSfx("hyperjump", 4500) || !this.ctx || !this.sfxBus) return
     const ctx = this.ctx
     const now = ctx.currentTime
-    const len = Math.floor(ctx.sampleRate * 1.15)
+    const len = Math.floor(ctx.sampleRate * 1.35)
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const ch = buf.getChannelData(0)
     for (let i = 0; i < len; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.45))
+      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.52))
     }
 
     const src = ctx.createBufferSource()
@@ -785,13 +800,13 @@ class SpaceAudioEngine {
     bp.type = "bandpass"
     bp.Q.value = 1.6
     bp.frequency.setValueAtTime(220, now)
-    bp.frequency.exponentialRampToValueAtTime(4200, now + 0.36)
-    bp.frequency.exponentialRampToValueAtTime(260, now + 1.1)
+    bp.frequency.exponentialRampToValueAtTime(4200, now + 0.42)
+    bp.frequency.exponentialRampToValueAtTime(260, now + 1.28)
 
     const g = ctx.createGain()
     g.gain.setValueAtTime(0.0001, now)
-    g.gain.linearRampToValueAtTime(0.36, now + 0.14)
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.12)
+    g.gain.linearRampToValueAtTime(0.36, now + 0.16)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.32)
 
     src.connect(bp)
     bp.connect(g)
@@ -808,14 +823,14 @@ class SpaceAudioEngine {
     const bGain = ctx.createGain()
     boom.type = "triangle"
     boom.frequency.setValueAtTime(84, now)
-    boom.frequency.exponentialRampToValueAtTime(26, now + 1.4)
+    boom.frequency.exponentialRampToValueAtTime(26, now + 1.45)
     bGain.gain.setValueAtTime(0.0001, now)
-    bGain.gain.linearRampToValueAtTime(0.58, now + 0.02)
-    bGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.55)
+    bGain.gain.linearRampToValueAtTime(0.6, now + 0.02)
+    bGain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6)
     boom.connect(bGain)
     bGain.connect(this.sfxBus)
     boom.start(now)
-    boom.stop(now + 1.6)
+    boom.stop(now + 1.65)
 
     const crackLen = Math.floor(ctx.sampleRate * 0.22)
     const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate)

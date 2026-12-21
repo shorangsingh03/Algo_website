@@ -1,8 +1,10 @@
-import { useRef, type ReactNode } from "react"
-import { motion, useScroll, useTransform } from "framer-motion"
+import { useEffect, useRef, type ReactNode } from "react"
+import { getBeatById } from "@/config/beats"
+import { getLatestFrameTelemetry, subscribeFrameTelemetry } from "@/lib/frames"
 
 interface SceneInterludeProps {
   id?: string
+  beatId?: string
   frameStart: number
   frameEnd: number
   runwayHeight?: string
@@ -12,25 +14,52 @@ interface SceneInterludeProps {
   desktopPosition?: "center" | "top-left"
 }
 
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v))
+
+/** Smooth trapezoid envelope over [uiIn..uiOut]: fast fade in -> crisp full hold -> clean fade out */
+function envelope(frame: number, uiIn: number, uiOut: number): { opacity: number; t: number } {
+  const span = Math.max(0.5, uiOut - uiIn)
+  const t = (frame - uiIn) / span
+  if (t <= 0 || t >= 1) return { opacity: 0, t: clamp01(t) }
+  const fadeEdge = 0.16
+  if (t < fadeEdge) return { opacity: t / fadeEdge, t }
+  if (t > 1 - fadeEdge) return { opacity: (1 - t) / fadeEdge, t }
+  return { opacity: 1, t }
+}
+
 export default function SceneInterlude({
   id,
+  beatId,
   frameStart,
   frameEnd,
-  runwayHeight = "175svh",
+  runwayHeight = "185svh",
   numeral,
   statement,
   mobilePosition = "center",
   desktopPosition = "center",
 }: SceneInterludeProps) {
-  const ref = useRef<HTMLElement>(null)
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start start", "end end"],
-  })
+  const textRef = useRef<HTMLDivElement>(null)
 
-  const textOpacity = useTransform(scrollYProgress, [0.02, 0.14, 0.44, 0.56], [0, 1, 1, 0])
-  const textY = useTransform(scrollYProgress, [0.02, 0.14, 0.44, 0.56], [18, 0, 0, -14])
-  const textScale = useTransform(scrollYProgress, [0.02, 0.56], [0.98, 1.03])
+  useEffect(() => {
+    const el = textRef.current
+    if (!el || !statement) return
+
+    const applyForFrame = (displayedFrame: number) => {
+      const beat = beatId ? getBeatById(beatId) : undefined
+      const uiIn = beat ? beat.uiIn : frameStart + (frameEnd - frameStart) * 0.1
+      const uiOut = beat ? beat.uiOut : frameEnd - (frameEnd - frameStart) * 0.18
+
+      const { opacity, t } = envelope(displayedFrame, uiIn, uiOut)
+      const y = (1 - opacity) * (t < 0.5 ? 16 : -12)
+      const scale = 0.985 + t * 0.03
+
+      el.style.opacity = opacity.toFixed(3)
+      el.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(4)})`
+    }
+
+    applyForFrame(getLatestFrameTelemetry().displayedFrame)
+    return subscribeFrameTelemetry(({ displayedFrame }) => applyForFrame(displayedFrame))
+  }, [beatId, frameStart, frameEnd, statement])
 
   const mobileClasses =
     mobilePosition === "top"
@@ -45,7 +74,6 @@ export default function SceneInterlude({
   return (
     <section
       id={id}
-      ref={ref}
       data-frame-start={frameStart}
       data-frame-end={frameEnd}
       style={{ height: runwayHeight }}
@@ -55,13 +83,10 @@ export default function SceneInterlude({
         className={`sticky top-0 flex h-[100svh] w-full overflow-hidden px-5 sm:px-6 ${mobileClasses} ${desktopClasses}`}
       >
         {statement && (
-          <motion.div
-            style={{
-              opacity: textOpacity,
-              y: textY,
-              scale: textScale,
-            }}
-            className={`local-text-scrim relative z-10 flex max-w-[34ch] flex-col px-6 py-5 ${
+          <div
+            ref={textRef}
+            style={{ opacity: 0 }}
+            className={`local-text-scrim relative z-10 flex max-w-[34ch] flex-col px-6 py-5 will-change-[transform,opacity] ${
               desktopPosition === "top-left"
                 ? "items-center md:max-w-xl md:items-start"
                 : "items-center md:max-w-4xl"
@@ -75,7 +100,7 @@ export default function SceneInterlude({
             <div className="font-cinema cinema-legible text-[clamp(1.4rem,6.4vw,3.1rem)] font-extralight leading-[1.28] tracking-[-0.015em] text-starlight">
               {statement}
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
     </section>

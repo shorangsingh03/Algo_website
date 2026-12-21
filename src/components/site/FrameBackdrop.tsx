@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react"
 import { MEDIA_CONFIG, SCENE_GRADES, type SceneKey } from "@/config/media"
+import { getBeatForFrame, type BeatConfig } from "@/config/beats"
 import {
   HERO_INTRO_END_FRAME,
   KEYFRAME_INDICES,
   STORY_SECTORS,
   activeSet,
+  emitBeatEvent,
   emitFrameTelemetry,
   frameUrl,
   getFocusXForFrame,
@@ -12,6 +14,7 @@ import {
   getSectorForFrame,
   isPortraitViewport,
   type FrameSet,
+  type LimiterState,
 } from "@/lib/frames"
 import { spaceAudio } from "@/lib/audio"
 import { useSiteExperience } from "@/lib/factionContext"
@@ -70,6 +73,17 @@ self.onmessage = (event) => {
 }
 `
 
+const INTRO_SEEN_KEY = "algorhythm_intro_seen_v1"
+
+function isReturningVisitor(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return window.sessionStorage.getItem(INTRO_SEEN_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
 export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const { liteMode } = useSiteExperience()
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -81,15 +95,17 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
   const [activeRoman, setActiveRoman] = useState("I")
   const ignitedRef = useRef(ignited)
   const introStartMsRef = useRef<number | null>(null)
+  const fastIntroRef = useRef<boolean>(false)
   const wakeRef = useRef<(() => void) | null>(null)
 
   const [ready, setReady] = useState(false)
-  const [impactShake, setImpactShake] = useState(false)
+  const [impactShakeKey, setImpactShakeKey] = useState(0)
   const [setId, setSetId] = useState<FrameSet["id"]>(() => activeSet(liteMode).id)
 
   useEffect(() => {
     ignitedRef.current = ignited
     if (ignited && introStartMsRef.current === null) {
+      fastIntroRef.current = isReturningVisitor()
       introStartMsRef.current = performance.now()
     }
     wakeRef.current?.()
@@ -132,6 +148,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     const set: FrameSet = activeSet(liteMode)
     const count = set.count
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
+    const relaxedPacing = liteMode || reduceMotion
     const isTouchOrMobile =
       isPortraitViewport() ||
       window.innerWidth <= 820 ||
@@ -148,7 +165,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let prevShown = 0
     let drawn = -1
     let rafId = 0
-    let lastImpact = false
+    let lastTickMs = performance.now()
     let needsDraw = false
     let requested = -1
     let scrollDir = 1
@@ -158,6 +175,13 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     let segments: AnchorSegment[] = []
     let lastCanvasCssW = 0
     let lastCanvasCssH = 0
+
+    // Per-beat pacing state (zero scroll lock — purely smooths displayedFrame)
+    let activeBeatId = "hero"
+    let beatEnteredMs = performance.now()
+    let beatFlashFired = false
+    let beatSoundFired = false
+    let skipUntilMs = 0
 
     const frames = new Map<number, ImageBitmap>()
 
@@ -172,6 +196,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     const wake = () => {
       if (!cancelled && !document.hidden && !rafId) {
+        lastTickMs = performance.now()
         rafId = requestAnimationFrame(tick)
       }
     }
@@ -209,7 +234,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         .catch(() => {})
     }
 
-    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide -> zero black strips)
+    // Ignore height-only shifts < 140px when width is unchanged (Chrome toolbar show/hide)
     const sizeCanvas = (force = false) => {
       const rect = wrapper.getBoundingClientRect()
       const cssW = Math.max(1, Math.round(rect.width || window.innerWidth))
@@ -272,7 +297,9 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         if (!ignitedRef.current) return { frame: 0, introActive: false }
         if (reduceMotion) return { frame: HERO_INTRO_END_FRAME, introActive: false }
         const elapsed = performance.now() - (introStartMsRef.current ?? performance.now())
-        const rawT = (elapsed - 950) / 1850
+        const delayMs = fastIntroRef.current ? 420 : 950
+        const playMs = fastIntroRef.current ? 980 : 1850
+        const rawT = (elapsed - delayMs) / playMs
         const t = clamp(rawT, 0, 1)
         const eased = 1 - Math.pow(1 - t, 2.2)
         return { frame: eased * HERO_INTRO_END_FRAME, introActive: rawT < 1 }
@@ -318,7 +345,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       return liteMode ? clamped & ~1 : clamped
     }
 
-    // Velocity- & direction-aware prefetch (+40 ahead, -15 behind) + permanent 8 keyframes
     const requestWindow = (center: number) => {
       const step = liteMode ? 2 : 1
       const ahead = 40
@@ -357,7 +383,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    // Strict <= 60 decoded bitmap cap (never evict permanent 8 keyframes or lastDrawnBitmap)
     const evict = (center: number) => {
       const maxTotal = liteMode ? 44 : 60
       if (frames.size <= maxTotal) return
@@ -376,7 +401,6 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
     }
 
-    // NEVER BLANK OR GREY: exact -> nearest decoded bitmap (incl. 8 keyframes) -> lastDrawnBitmap
     const findNearest = (index: number): ImageBitmap | null => {
       const exact = frames.get(index)
       if (exact) return exact
@@ -430,11 +454,44 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
 
     applySceneLift("hero")
 
-    const updateTelemetry = (frameFloat: number, velocity: number) => {
+    // Single-source sound & flash cue dispatcher driven strictly by beats.ts
+    const fireBeatSound = (cue: BeatConfig["soundCue"]) => {
+      if (!cue) return
+      if (cue === "plunge") spaceAudio.onPlunge()
+      else if (cue === "legacy") spaceAudio.onLegacy()
+      else if (cue === "hyperjump") spaceAudio.onHyperjump()
+      else if (cue === "impact") spaceAudio.onImpact()
+    }
+
+    const fireBeatFlashAndImpact = (beat: BeatConfig) => {
+      if (beat.flashKind) {
+        emitBeatEvent({
+          type: "flash",
+          kind: beat.flashKind,
+          durationMs: beat.flashMs ?? 560,
+        })
+      }
+      if (beat.id === "impact") {
+        emitBeatEvent({ type: "impact" })
+        if (!relaxedPacing) {
+          setImpactShakeKey((k) => k + 1)
+        }
+      }
+    }
+
+    const updateTelemetry = (
+      frameFloat: number,
+      velocity: number,
+      beat: BeatConfig,
+      beatElapsedMs: number,
+      limiterState: LimiterState,
+    ) => {
       const idx = clamp(Math.round(frameFloat), 0, count - 1)
       const progress = idx / Math.max(1, count - 1)
       const sector = getSectorForFrame(idx)
       const grade = getSceneGradeForFrame(idx)
+      const beatSpan = Math.max(1, beat.endFrame - beat.startFrame)
+      const beatProgress = clamp((frameFloat - beat.startFrame) / beatSpan, 0, 1)
 
       if (sector.roman !== activeSectorRef.current) {
         activeSectorRef.current = sector.roman
@@ -455,13 +512,10 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       const isImpact = idx >= impLo && idx <= impHi
       const nearSeam = MEDIA_CONFIG.beats.seamFlareFrames.some((f) => Math.abs(idx - f) <= 3)
 
-      if (isImpact !== lastImpact) {
-        lastImpact = isImpact
-        setImpactShake(isImpact && !reduceMotion && !liteMode)
-      }
-
       emitFrameTelemetry({
         frame: idx,
+        displayedFrame: frameFloat,
+        targetFrame,
         progress,
         velocity,
         isLetterbox,
@@ -469,39 +523,134 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         nearSeam,
         sceneKey: grade.key,
         sceneGrade: grade,
+        beatId: beat.id,
+        beatLabel: beat.label,
+        beatProgress,
+        beatElapsedMs,
+        beatMinDwellMs: beat.minDwellMs,
+        beatMaxFps: beat.maxFrameRate,
+        limiterState,
       })
       spaceAudio.syncScroll(idx, velocity)
     }
 
-    const tick = () => {
+    const tick = (now: number) => {
       if (cancelled || document.hidden) {
         rafId = 0
         return
       }
 
+      const dtSec = clamp((now - lastTickMs) / 1000, 0.004, 0.06)
+      lastTickMs = now
+
       const { frame: nextTarget, introActive } = computeScrollFrame()
       targetFrame = nextTarget
+
+      // Determine current beat from DISPLAYED frame
+      let currentBeat = getBeatForFrame(shownFrame)
+      if (currentBeat.id !== activeBeatId) {
+        activeBeatId = currentBeat.id
+        beatEnteredMs = now
+        beatFlashFired = false
+        beatSoundFired = false
+
+        // Fire non-impact sound cues immediately when entering the beat forward
+        if (currentBeat.soundCue && currentBeat.soundCue !== "impact" && scrollDir > 0) {
+          beatSoundFired = true
+          fireBeatSound(currentBeat.soundCue)
+        }
+      }
+
+      const beatElapsedMs = now - beatEnteredMs
+      const skipActive = now < skipUntilMs
+
+      // Effective dwell & speed cap (relaxed in liteMode / prefers-reduced-motion: shorter dwell, >=36 fps)
+      const effectiveMinDwell = skipActive
+        ? 0
+        : relaxedPacing
+          ? Math.round(currentBeat.minDwellMs * 0.35)
+          : currentBeat.minDwellMs
+      const effectiveMaxFps = skipActive
+        ? 240
+        : relaxedPacing
+          ? Math.max(currentBeat.maxFrameRate, 36)
+          : currentBeat.maxFrameRate
+
+      // Trigger timed beat flash (and impact sound + shockwave + embers) from beats.ts
+      if (
+        !beatFlashFired &&
+        currentBeat.flashAtMs !== undefined &&
+        beatElapsedMs >= currentBeat.flashAtMs &&
+        scrollDir > 0
+      ) {
+        beatFlashFired = true
+        fireBeatFlashAndImpact(currentBeat)
+        if (currentBeat.soundCue === "impact" && !beatSoundFired) {
+          beatSoundFired = true
+          fireBeatSound("impact")
+        }
+      }
+
       const diff = targetFrame - shownFrame
       const gap = Math.abs(diff)
       const factor = window.scrollY < 16 ? 0.18 : Math.min(0.28, 0.11 + (gap / count) * 1.8)
       let stepDelta = diff * factor
+      let limiterState: LimiterState = skipActive ? "SKIPPED" : "FREE"
 
-      // Cap frame jump per rAF on phones so fast flicks glide cleanly instead of tearing
-      if (isTouchOrMobile && !introActive) {
-        const maxJump = 2.6
-        stepDelta = clamp(stepDelta, -maxJump, maxJump)
+      if (!introActive && !skipActive) {
+        // Forward advancement obeys per-beat maxFrameRate & minDwellMs (never locks page scroll!)
+        if (stepDelta > 0) {
+          const maxStepForBeat = effectiveMaxFps * dtSec
+          if (stepDelta > maxStepForBeat) {
+            stepDelta = maxStepForBeat
+            limiterState = "RATE_CAPPED"
+          }
+          // Hold at current beat's boundary until minDwellMs has elapsed
+          const boundaryLimit = currentBeat.endFrame - 0.05
+          if (
+            effectiveMinDwell > 0 &&
+            beatElapsedMs < effectiveMinDwell &&
+            shownFrame + stepDelta >= boundaryLimit
+          ) {
+            stepDelta = Math.max(0, boundaryLimit - shownFrame)
+            limiterState = "DWELL_HOLD"
+          }
+        } else if (stepDelta < 0 && isTouchOrMobile) {
+          // Reverse flicks on phones still glide smoothly without tearing
+          stepDelta = Math.max(stepDelta, -3.2)
+        }
       }
 
-      shownFrame += stepDelta
-      if (Math.abs(targetFrame - shownFrame) < 0.03) shownFrame = targetFrame
+      shownFrame = clamp(shownFrame + stepDelta, 0, count - 1)
+      if (limiterState === "FREE" && Math.abs(targetFrame - shownFrame) < 0.03) {
+        shownFrame = targetFrame
+      }
+
+      // Refresh beat reference if shownFrame crossed into the next beat on this tick
+      const nextBeat = getBeatForFrame(shownFrame)
+      if (nextBeat.id !== currentBeat.id) {
+        currentBeat = nextBeat
+        activeBeatId = nextBeat.id
+        beatEnteredMs = now
+        beatFlashFired = false
+        beatSoundFired = false
+        if (nextBeat.soundCue && nextBeat.soundCue !== "impact" && scrollDir > 0) {
+          beatSoundFired = true
+          fireBeatSound(nextBeat.soundCue)
+        }
+      }
 
       const velocity = Math.abs(shownFrame - prevShown)
       prevShown = shownFrame
 
       const index = quantizeIndex(shownFrame)
-      if (index !== drawn || needsDraw) {
-        draw()
-        updateTelemetry(shownFrame, velocity)
+      const holdingDwell =
+        limiterState === "DWELL_HOLD" ||
+        (currentBeat.flashAtMs !== undefined && !beatFlashFired && scrollDir > 0)
+
+      if (index !== drawn || needsDraw || holdingDwell) {
+        if (index !== drawn || needsDraw) draw()
+        updateTelemetry(shownFrame, velocity, currentBeat, now - beatEnteredMs, limiterState)
       }
       if (index !== requested) {
         requested = index
@@ -509,9 +658,14 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         evict(index)
       }
 
-      // Stop rAF when settled & idle (battery + heat savings)
+      // Stop rAF when settled & not holding dwell / pending flash (saves battery & heat)
       const settled =
-        !introActive && Math.abs(targetFrame - shownFrame) < 0.03 && velocity < 0.001 && !needsDraw
+        !introActive &&
+        !holdingDwell &&
+        Math.abs(targetFrame - shownFrame) < 0.03 &&
+        velocity < 0.001 &&
+        !needsDraw
+
       if (settled) {
         rafId = 0
       } else {
@@ -526,6 +680,16 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         lastScrollY = y
       }
       wake()
+    }
+
+    // End key instantly releases beat dwell/rate limiters so keyboard users can skip straight to bottom
+    const onKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName
+      if (["INPUT", "TEXTAREA", "SELECT"].includes(tag)) return
+      if (e.key === "End") {
+        skipUntilMs = performance.now() + 2500
+        wake()
+      }
     }
 
     const onVisibility = () => {
@@ -563,6 +727,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     }
 
     window.addEventListener("scroll", onScroll, { passive: true })
+    window.addEventListener("keydown", onKeyDown)
     window.addEventListener("resize", onWindowResize, { passive: true })
     document.addEventListener("visibilitychange", onVisibility)
 
@@ -575,6 +740,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       wakeRef.current = null
       if (rafId) cancelAnimationFrame(rafId)
       window.removeEventListener("scroll", onScroll)
+      window.removeEventListener("keydown", onKeyDown)
       window.removeEventListener("resize", onWindowResize)
       document.removeEventListener("visibilitychange", onVisibility)
       wrapperObserver?.disconnect()
@@ -596,21 +762,29 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       aria-hidden="true"
       className="backdrop-viewport pointer-events-none fixed inset-0 z-0 overflow-hidden bg-[#050505]"
     >
-      <canvas
-        ref={canvasRef}
-        className={`h-full w-full ${impactShake ? "impact-tremor scale-[1.015]" : ""}`}
-        style={{ opacity: ready ? 1 : 0, transition: "opacity 0.6s ease" }}
-      />
+      {/* Finite 6-frame camera shake on Impact hit (transform-only, re-triggered via animation key) */}
+      <div
+        key={impactShakeKey}
+        className={`h-full w-full ${impactShakeKey > 0 ? "impact-shake-6f" : ""}`}
+      >
+        <canvas
+          ref={canvasRef}
+          className="h-full w-full"
+          style={{ opacity: ready ? 1 : 0, transition: "opacity 0.6s ease" }}
+        />
+      </div>
 
+      {/* Zero runtime black lift (transparent in v6 graded build) */}
       <div
         ref={sceneLiftRef}
         className="absolute inset-0 transition-colors duration-700"
         style={{
           backgroundColor: SCENE_GRADES.hero.liftColor,
-          mixBlendMode: "screen",
+          opacity: SCENE_GRADES.hero.liftOpacity,
         }}
       />
 
+      {/* Edge-only subtle vignette capped at 20% opacity */}
       <div
         className="absolute inset-0"
         style={{
@@ -631,7 +805,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
                 key={s.id}
                 href={s.href}
                 aria-label={`Jump to chapter ${s.roman}: ${s.name}`}
-                className={`font-mono-hud px-1.5 py-0.5 text-[11px] leading-none transition-colors ${
+                className={`font-mono-hud px-1.5 py-0.5 text-xs leading-none transition-colors ${
                   isCurrent ? "font-medium text-stellar" : "text-starlight/45 hover:text-starlight/90"
                 }`}
               >

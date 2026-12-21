@@ -141,7 +141,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Guarantee mono telemetry labels are at least 12px on desktop (>820px) */
 @media (min-width: 821px) {
   .font-mono-hud {
     font-size: max(12px, 1em);
@@ -157,13 +156,7 @@ body {
   background: transparent;
 }
 
-/*
- * Edge-free black-only local scrim:
- * - Strictly rgba(5,5,5,a), peak 0.48 (within 0.35-0.55)
- * - Uses `closest-side` so alpha mathematically hits 0 BEFORE the pseudo-element border (ZERO visible rectangle edges!)
- * - Sized to text block + 15% (`inset: -15%`)
- * - `isolation: isolate` ensures ::before (z-index: -1) stays strictly behind text without leaking behind backdrop
- */
+/* Edge-free black-only local scrim: alpha hits 0 inside closest-side ellipse */
 .local-text-scrim {
   position: relative;
   isolation: isolate;
@@ -190,7 +183,6 @@ body {
     0 6px 28px rgba(5, 5, 5, 0.78);
 }
 
-/* Mobile-only overrides (<= 820px) — keeps all Part A & Part B mobile rules intact */
 @media (max-width: 820px) {
   html {
     scroll-padding-top: calc(5.25rem + env(safe-area-inset-top, 0px));
@@ -225,7 +217,6 @@ body {
   }
 }
 
-/* Landscape Phone Compact Layout (height < 500px) */
 @media (max-height: 500px) and (orientation: landscape) {
   .mobile-section-safe {
     padding-top: calc(4.25rem + env(safe-area-inset-top, 0px)) !important;
@@ -314,7 +305,6 @@ body {
   transform: translate(3px, -2px);
 }
 
-/* TORCH UI mask — subtle 78% -> 100% polish ONLY on nav/bridge index chrome (never crushes copy or posters) */
 @media (hover: hover) and (pointer: fine) {
   html[data-torch="on"] .torch-ui {
     -webkit-mask-image: radial-gradient(
@@ -344,11 +334,6 @@ body {
   }
 }
 
-/*
- * Torch Glow (desktop fine pointers only):
- * Uses mix-blend-mode: soft-light so pure #050505 black NEVER lifts to grey,
- * and radial-gradient circular falloff hits 0 well inside the viewport (never creates a rectangle).
- */
 .torch-specular-glow {
   background: radial-gradient(
     circle 210px at var(--mx) var(--my),
@@ -359,7 +344,6 @@ body {
   mix-blend-mode: soft-light;
 }
 
-/* Beat-reactive subtle specular lift — soft-light keeps deep blacks locked at #050505 */
 .beat-warm-glow {
   background: radial-gradient(
     ellipse closest-side at 50% 48%,
@@ -410,7 +394,6 @@ body {
   }
 }
 
-/* Single-node Legacy Title Gold Sheen (NO duplicate text node — impossible to double letters!) */
 .legacy-single-sheen {
   background-image: linear-gradient(
     108deg,
@@ -439,7 +422,38 @@ body {
 }
 
 .animate-legacy-single-sweep {
-  animation: legacy-single-sweep 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.4s 1 forwards;
+  animation: legacy-single-sweep 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.35s 1 forwards;
+}
+
+/* Finite 6-frame camera shake on Impact hit (~100ms at 60fps, transform-only, runs ONCE) */
+@keyframes impact-shake-6f {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  16%  { transform: translate3d(-6px, 4px, 0) scale(1.018); }
+  33%  { transform: translate3d(6px, -4px, 0) scale(1.016); }
+  50%  { transform: translate3d(-4px, -3px, 0) scale(1.012); }
+  66%  { transform: translate3d(4px, 3px, 0) scale(1.008); }
+  83%  { transform: translate3d(-2px, 1px, 0) scale(1.004); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.impact-shake-6f {
+  animation: impact-shake-6f 115ms linear 1 both;
+}
+
+/* Subtle hero scroll hint bob after 3s idle (transform/opacity only) */
+@keyframes scroll-hint-bob {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(0, 5px, 0);
+    opacity: 1;
+  }
+}
+
+.animate-scroll-hint {
+  animation: scroll-hint-bob 1.9s ease-in-out infinite;
 }
 
 .no-scrollbar::-webkit-scrollbar {
@@ -496,21 +510,16 @@ button:disabled,
   }
 }
 
-@keyframes impact-shake {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  25% { transform: translate3d(-2px, 1.5px, 0); }
-  50% { transform: translate3d(2px, -1.5px, 0); }
-  75% { transform: translate3d(-1.5px, -1px, 0); }
-}
-
 .astrolabe-cw { animation: astrolabe-spin 42s linear infinite; }
 .astrolabe-ccw { animation: astrolabe-spin-rev 28s linear infinite; }
 .star-pinpoint { animation: star-breathe 2.4s ease-in-out infinite; }
-.impact-tremor { animation: impact-shake 0.42s linear infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .beat-warm-glow {
     opacity: 0 !important;
+  }
+  .impact-shake-6f {
+    animation: none !important;
   }
   .legacy-single-sheen {
     background-image: none;

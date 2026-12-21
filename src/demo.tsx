@@ -55,7 +55,7 @@ function SiteShell({
   )
 
   const handleLegacy = useCallback(() => {
-    spaceAudio.onLegacy()
+    // spaceAudio.onLegacy() is fired directly from FrameBackdrop via src/config/beats.ts
     onLegacyProp?.()
   }, [onLegacyProp])
 
@@ -67,18 +67,19 @@ function SiteShell({
         <SiteNav />
 
         <div id="site-content-layer" className="relative z-10">
-          {/* I. Hero + Prologue (Frames 0 -> 72) */}
+          {/* I. Prologue (2.8s) + Hero (3s -> scroll hint) (Frames 0 -> 72) */}
           <SiteHero ignited={ignited} />
 
-          {/* II. Mission Briefing (Frames 72 -> 112) */}
+          {/* II. Mission Briefing (4s) (Frames 72 -> 112) */}
           <AboutSection />
 
-          {/* Threshold Interlude — NASA 4K Black Hole Plunge (Frames 112 -> 142) */}
+          {/* II. NASA 4K Plunge (4.5s, no text + bass swell, 112..130) + "Where gravity bends light" (2s, 130..142) */}
           <SceneInterlude
             id="horizon-dive"
+            beatId="horizon_line"
             frameStart={112}
             frameEnd={142}
-            runwayHeight="175svh"
+            runwayHeight="225svh"
             numeral="II"
             statement={
               <>
@@ -89,24 +90,25 @@ function SiteShell({
             }
           />
 
-          {/* III. Dedicated Legacy Title Card over Capital Ship -> Hyperjump (Frames 142 -> 198) */}
+          {/* III. Legacy (5s: 1.2s ship / 3.2s card / 0.6s out) -> Hyperjump (3s + ice-blue flash) (Frames 142 -> 198) */}
           <LegacyInterlude
             id="legacy-bridge"
             frameStart={142}
             frameEnd={198}
-            runwayHeight="300svh"
+            runwayHeight="310svh"
             onLegacy={handleLegacy}
           />
 
-          {/* Factions (Frames 198 -> 218) */}
+          {/* III. Factions (4.5s; UI fades before 0.25s peak transition flash) (Frames 198 -> 218) */}
           <FactionsSection />
 
-          {/* IV. Window Interlude — Top-left clear dark sky on desktop, top-third on portrait phones */}
+          {/* IV. Observation Window (3.5s hold; top-left text readable 2.2s+) (Frames 218 -> 252) */}
           <SceneInterlude
             id="window-view"
+            beatId="window"
             frameStart={218}
             frameEnd={252}
-            runwayHeight="165svh"
+            runwayHeight="185svh"
             numeral="IV"
             mobilePosition="top"
             desktopPosition="top-left"
@@ -117,15 +119,16 @@ function SiteShell({
             }
           />
 
-          {/* Curved Dark Poster Wall (Desktop) / Scroll-Snap Arc + Bottom Sheet (Mobile) */}
+          {/* IV. Poster Arc (interactive, uncapped) (Frames 252 -> 294) */}
           <EventsSection />
 
-          {/* V. Core Impact Interlude (Frames 294 -> 324) */}
+          {/* V. Core Impact (4s: 0.2s orange-white flash / 1.6s shockwave + 6f shake + 2s embers / aftermath) (Frames 294 -> 324) */}
           <SceneInterlude
             id="core-impact"
+            beatId="impact"
             frameStart={294}
             frameEnd={324}
-            runwayHeight="155svh"
+            runwayHeight="200svh"
             numeral="V"
             statement={
               <>
@@ -134,19 +137,17 @@ function SiteShell({
             }
           />
 
-          {/* Launch Manifest (Frames 324 -> 352) */}
+          {/* V. Launch Manifest (3.5s) (Frames 324 -> 352) */}
           <ScheduleSection />
 
-          {/* Own-Viewport Floor Archive Gallery (Frames 352 -> 374) */}
+          {/* V. Arena Archive Gallery (4s dedicated sticky runway, brighter tiles) (Frames 352 -> 374) */}
           <GallerySection />
 
-          {/* VI. Auto-Rolling Credits + Partners (Frames 374 -> 398) */}
+          {/* VI. Closing Credits (5s) (Frames 374 -> 398) */}
           <CommitteeSection />
 
-          {/* FAQ (Frames 398 -> 412) */}
+          {/* VI. FAQ & Final CTA (uncapped) (Frames 398 -> 423) */}
           <FaqSection />
-
-          {/* Final CTA + Footer (Frames 412 -> 423) */}
           <ContactSection />
           <SiteFooter />
         </div>
