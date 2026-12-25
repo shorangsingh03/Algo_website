@@ -1,3 +1,4 @@
+import { OFFICIAL_EVENTS } from "./events2027"
 // SINGLE SOURCE OF TRUTH — ALGORHYTHM 2027 (Vidyalankar Institute of Technology, Mumbai)
 // Strict anti-duplication schema: missing facts are explicitly marked "TBA".
 
@@ -13,7 +14,7 @@ export const FESTIVAL = {
   timeZone: "IST",
   tagline: "The ultimate convergence of technology and creativity.",
   metaDescription:
-    "ALGORHYTHM 2027 is the annual technical festival of Vidyalankar Institute of Technology, Mumbai. Robotics, coding, and drone competitions on 28 January 2027, 09:00 IST.",
+    "ALGORHYTHM 2027 is the annual technical festival of Vidyalankar Institute of Technology, Mumbai. robotics and coding competitions on 28 January 2027, 09:00 IST.",
   social: {
     instagram:
       "https://www.instagram.com/technical_council.vit?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==",
@@ -89,175 +90,7 @@ export const FACTION_META: Record<
   },
 }
 
-export const EVENTS: FestivalEvent[] = [
-  {
-    id: "1",
-    name: "Aqua Surge",
-    faction: "rebel",
-    hook: "Steer a custom surface craft through tight water checkpoints.",
-    summary:
-      "Water robotics built around buoyancy, sealed drive electronics, and clean hydro turns across an open tank course.",
-    signatureMoment: "Holding a straight wake through cross-ripples from rival hulls.",
-    format: "Boat-based water robotics",
-    teamSize: "TBA",
-    fee: "₹200",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSdDFDvF5CTE2-s1uRqdpeJ84kVBNW0BZGjW4y4tlc7QjDFkJQ/viewform",
-    poster: "/posters/aqua.webp",
-    posterSmall: "/posters/aqua-320.webp",
-    posterAlt: "Aqua Surge competition poster",
-    starX: 16,
-    starY: 32,
-  },
-  {
-    id: "2",
-    name: "Codeathon",
-    faction: "empire",
-    hook: "Race the clock on raw algorithms and data structures.",
-    summary:
-      "Competitive programming where clean complexity bounds and bug-free edge cases decide the leaderboard.",
-    signatureMoment: "A last-minute green verdict that jumps your squad ten ranks.",
-    format: "Algorithmic programming",
-    teamSize: "TBA",
-    fee: "₹400",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl: "https://tinyurl.com/5bhsh5n3",
-    poster: "/posters/codeathon.webp",
-    posterSmall: "/posters/codeathon-320.webp",
-    posterAlt: "Codeathon competition poster",
-    starX: 74,
-    starY: 22,
-  },
-  {
-    id: "3",
-    name: "Drone Dynamics",
-    faction: "neutral",
-    hook: "Thread a tuned racing quad through narrow aerial gates.",
-    summary:
-      "High-speed multirotor flight demanding sharp PID tuning, throttle discipline, and crisp recovery at altitude.",
-    signatureMoment: "Diving cleanly through the final gate at full throttle without clipping a prop.",
-    format: "Racing drone time trial",
-    teamSize: "TBA",
-    fee: "₹350",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSfW9LM5B_FDDSQHUtejVhDSsPFy_jqJj2a5yRUD93TPANEeGg/viewform",
-    poster: "/posters/drone.webp",
-    posterSmall: "/posters/drone-320.webp",
-    posterAlt: "Drone Dynamics competition poster",
-    starX: 38,
-    starY: 24,
-  },
-  {
-    id: "4",
-    name: "Robo Kick",
-    faction: "neutral",
-    hook: "Program or pilot mechanical strikers in live turf football.",
-    summary:
-      "Head-to-head robotic soccer combining chassis maneuverability, ball control, and tactical team defense.",
-    signatureMoment: "Deflecting a dead-center shot and countering into an open net.",
-    format: "Autonomous or RC robot football",
-    teamSize: "TBA",
-    fee: "₹350",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSfGWYSlmgLzkZfWnqjWVP_gUGGDOv2FJxTuSYEIbC6AuU6sIQ/viewform",
-    poster: "/posters/kick.webp",
-    posterSmall: "/posters/kick-320.webp",
-    posterAlt: "Robo Kick competition poster",
-    starX: 52,
-    starY: 44,
-  },
-  {
-    id: "5",
-    name: "Maze Maverick",
-    faction: "empire",
-    hook: "Release an autonomous mouse to crack an unseen labyrinth.",
-    summary:
-      "An autonomous micromouse maps a standard maze corner-to-corner and executes its fastest calculated solve.",
-    signatureMoment: "Switching from cautious flood-fill mapping to a full-speed diagonal sprint.",
-    format: "Autonomous micromouse",
-    teamSize: "TBA",
-    fee: "₹200",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSelyhoyvkUrtq9cUsMf7NnjcYeBi0FWM9IR8k6ZmKAhhHufdg/viewform",
-    poster: "/posters/maze.webp",
-    posterSmall: "/posters/maze-320.webp",
-    posterAlt: "Maze Maverick competition poster",
-    starX: 84,
-    starY: 54,
-  },
-  {
-    id: "6",
-    name: "Mech Velocity",
-    faction: "neutral",
-    hook: "Push a fast chassis across unforgiving terrain and ramps.",
-    summary:
-      "An all-terrain robot course rewarding torque, suspension durability, and split-second navigation under pressure.",
-    signatureMoment: "Clearing the steepest incline without stalling a single motor.",
-    format: "Autonomous or RC obstacle course",
-    teamSize: "TBA",
-    fee: "₹350",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSc8sK6LVkoxdrWcGbHJfVHIsETRaLTrnh3M6Sv-EI6w-DhWWQ/viewform",
-    poster: "/posters/mech.webp",
-    posterSmall: "/posters/mech-320.webp",
-    posterAlt: "Mech Velocity competition poster",
-    starX: 34,
-    starY: 66,
-  },
-  {
-    id: "7",
-    name: "Path Blitz",
-    faction: "neutral",
-    hook: "Lock optical sensors onto a high-speed autonomous track.",
-    summary:
-      "Pure line-following speed where sensor calibration and smooth control loops separate podium finishes from overshoots.",
-    signatureMoment: "Snapping cleanly through an acute hairpin without losing the line.",
-    format: "Autonomous line follower",
-    teamSize: "TBA",
-    fee: "₹200",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/d/e/1FAIpQLSdGJD76KQlH-oWZ8BejqlyxizioJ7ZZwOfRvKP5zYnoCotWXg/viewform",
-    poster: "/posters/path.webp",
-    posterSmall: "/posters/path-320.webp",
-    posterAlt: "Path Blitz competition poster",
-    starX: 50,
-    starY: 78,
-  },
-  {
-    id: "8",
-    name: "Steel Striker",
-    faction: "neutral",
-    hook: "Hold the dohyo ring in head-to-head mechanical sumo.",
-    summary:
-      "Direct robotic ring combat engineered for low-center grip, wedge geometry, and relentless pushing power.",
-    signatureMoment: "Getting your wedge under a heavier rival at the white boundary line.",
-    format: "Autonomous or RC dohyo battle",
-    teamSize: "TBA",
-    fee: "₹300",
-    venue: "TBA",
-    slot: "TBA",
-    formUrl:
-      "https://docs.google.com/forms/u/0/d/e/1FAIpQLSdT4zLpvt9PaR6s3JftPrMNM4oaVm4dthVR6gVMgyF7Yaz1Mw/viewform",
-    poster: "/posters/steel.webp",
-    posterSmall: "/posters/steel-320.webp",
-    posterAlt: "Steel Striker competition poster",
-    starX: 66,
-    starY: 68,
-  },
-]
+export const EVENTS: FestivalEvent[] = OFFICIAL_EVENTS as unknown as FestivalEvent[];
 
 export interface CommitteeContact {
   name: string

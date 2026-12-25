@@ -10,17 +10,14 @@ import { getLatestFrameTelemetry, isPortraitViewport, subscribeFrameTelemetry } 
 import { scrimFor, type ScrimZone } from "@/lib/frameLuma"
 
 const HYSTERESIS = MOTION_SPEC.hysteresisFrames
+const HANDOFF_MS = MOTION_SPEC.handoffExitMs
 
 export interface FilmReadyOptions {
-  /** Beat/section key for the single-layer exclusive coordinator */
   groupId?: string
-  /** Desktop safe zone for offline luma scrim sampling */
   zone?: ScrimZone
-  /** Portrait-aware safe zone on phones (defaults to `zone`) */
   mobileZone?: ScrimZone
-  /** Enable gentle scroll-linked parallax drift (<= 12px) */
+  minScrim?: number
   parallax?: boolean
-  /** Callback fired ONLY when visible state flips (not per frame) */
   onVisibleChange?: (visible: boolean) => void
 }
 
@@ -29,14 +26,9 @@ interface RegisteredGroup {
   startFrame: number
   endFrame: number
   tolerance: number
-  setVisible: (visible: boolean, opts: { immediate: boolean; fastExit: boolean; delayMs: number }) => void
+  setVisible: (visible: boolean, opts: { immediate: boolean; fastExit: boolean }) => void
 }
 
-// ============================================================================
-// Single-Layer Exclusive Text Coordinator (Task 4)
-// Guarantees only ONE primary text group is visible at any instant.
-// During a fast scroll, the outgoing group fades in 200ms BEFORE the incoming enters.
-// ============================================================================
 const groups = new Map<string, RegisteredGroup>()
 let currentActiveId: string | null = null
 let pendingEnterTimer = 0
@@ -44,38 +36,30 @@ let lastEvaluatedFrame = -1
 let coordinatorBound = false
 
 function pickWinnerForFrame(frame: number): string | null {
-  const candidates: Array<{ g: RegisteredGroup; dist: number; isCurrent: boolean }> = []
+  const candidates: Array<{ g: RegisteredGroup; dist: number }> = []
 
   for (const g of groups.values()) {
     const isCurrent = g.id === currentActiveId
     const pad = g.tolerance + (isCurrent ? HYSTERESIS : 0)
     if (frame >= g.startFrame - pad && frame <= g.endFrame + pad) {
-      // Strictly prefer the group whose core [startFrame, endFrame] contains `frame`
       const insideCore = frame >= g.startFrame && frame <= g.endFrame
       const center = (g.startFrame + g.endFrame) * 0.5
       const dist = insideCore ? Math.abs(frame - center) * 0.01 : Math.abs(frame - center) + 100
-      candidates.push({ g, dist, isCurrent })
+      candidates.push({ g, dist })
     }
   }
 
   if (candidates.length === 0) return null
   candidates.sort((a, b) => a.dist - b.dist)
 
-  // Apply 2-frame hysteresis so the current owner stays active near shared boundaries
   const best = candidates[0]
   if (currentActiveId && best.g.id !== currentActiveId) {
     const cur = groups.get(currentActiveId)
     if (cur && frame >= cur.startFrame - HYSTERESIS && frame <= cur.endFrame + HYSTERESIS) {
-      // Only switch once displayedFrame moves past the boundary by HYSTERESIS frames
-      if (frame >= cur.startFrame - HYSTERESIS && frame <= cur.endFrame + HYSTERESIS) {
-        if (!(frame < cur.startFrame - HYSTERESIS || frame > cur.endFrame + HYSTERESIS)) {
-          // If inside another group's core past hysteresis, switch cleanly
-          if (frame >= best.g.startFrame + HYSTERESIS && frame <= best.g.endFrame - HYSTERESIS) {
-            return best.g.id
-          }
-          return currentActiveId
-        }
+      if (frame >= best.g.startFrame + HYSTERESIS && frame <= best.g.endFrame - HYSTERESIS) {
+        return best.g.id
       }
+      return currentActiveId
     }
   }
   return best.g.id
@@ -88,7 +72,7 @@ function evaluateCoordinator(frame: number, immediate = false) {
   if (!SINGLE_TEXT_LAYER_ENABLED) {
     for (const g of groups.values()) {
       const inWin = frame >= g.startFrame - g.tolerance && frame <= g.endFrame + g.tolerance
-      g.setVisible(inWin, { immediate, fastExit: false, delayMs: 0 })
+      g.setVisible(inWin, { immediate, fastExit: false })
     }
     return
   }
@@ -106,13 +90,11 @@ function evaluateCoordinator(frame: number, immediate = false) {
 
   const hadVisibleOutgoing = prevId !== null && prevId !== nextId && groups.has(prevId)
 
-  // Fade out every non-winning group immediately (fast 200ms handoff when switching)
   for (const g of groups.values()) {
     if (g.id !== nextId) {
       g.setVisible(false, {
         immediate,
         fastExit: hadVisibleOutgoing && nextId !== null,
-        delayMs: 0,
       })
     }
   }
@@ -121,16 +103,15 @@ function evaluateCoordinator(frame: number, immediate = false) {
     const incoming = groups.get(nextId)
     if (!incoming) return
     if (immediate || !hadVisibleOutgoing) {
-      incoming.setVisible(true, { immediate, fastExit: false, delayMs: 0 })
+      incoming.setVisible(true, { immediate, fastExit: false })
     } else {
-      // Wait 200ms for outgoing text group to clear before incoming starts (zero overlap!)
       const targetId = nextId
       pendingEnterTimer = window.setTimeout(() => {
         pendingEnterTimer = 0
         if (currentActiveId === targetId) {
-          groups.get(targetId)?.setVisible(true, { immediate: false, fastExit: false, delayMs: 0 })
+          groups.get(targetId)?.setVisible(true, { immediate: false, fastExit: false })
         }
-      }, MOTION_SPEC.handoffExitMs)
+      }, HANDOFF_MS)
     }
   }
 }
@@ -143,16 +124,10 @@ function ensureCoordinatorBound() {
   })
 }
 
-/** Exposes active visible group count for Sync/Audit verification */
 export function getActiveTextGroupId(): string | null {
   return currentActiveId
 }
 
-/**
- * Film-ready gating + single-layer guard + adaptive luma scrim hook.
- * Keeps existing signature `useFilmReady(startFrame, endFrame, tolerance = 6, options?)`
- * so all Part 1 call sites remain 100% compatible.
- */
 export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
   startFrame: number,
   endFrame: number,
@@ -166,6 +141,7 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
   const groupId = options?.groupId ?? `sec_${startFrame}_${endFrame}`
   const zone: ScrimZone = options?.zone ?? "center"
   const mobileZone: ScrimZone = options?.mobileZone ?? zone
+  const minScrim = options?.minScrim ?? 0.28
   const parallax = options?.parallax ?? true
 
   useEffect(() => {
@@ -178,9 +154,9 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
       if (!ADAPTIVE_SCRIM_ENABLED) return
       const portrait = isPortraitViewport()
       const activeZone = portrait ? mobileZone : zone
-      const alpha = scrimFor(frame, activeZone, portrait ? "portrait" : "landscape")
+      const raw = scrimFor(frame, activeZone, portrait ? "portrait" : "landscape")
+      const alpha = Math.max(minScrim, Math.min(0.78, raw))
       el.style.setProperty("--scrim-a", alpha.toFixed(3))
-      // Also push --scrim-a to nested .local-text-scrim elements via CSS inheritance
     }
 
     if (!FILM_READY_GATING_ENABLED) {
@@ -199,7 +175,7 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
 
     const setVisible = (
       visible: boolean,
-      { immediate, fastExit }: { immediate: boolean; fastExit: boolean; delayMs: number },
+      { immediate, fastExit }: { immediate: boolean; fastExit: boolean },
     ) => {
       if (isVisible === visible && !immediate) return
       isVisible = visible
@@ -212,11 +188,11 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
       if (immediate || reduceMotion) {
         el.style.transition = "none"
       } else if (visible) {
-        const durMs = Math.round((CLOCK_MOTION_ENABLED ? 420 : 300) * scale)
+        const durMs = Math.round((CLOCK_MOTION_ENABLED ? 560 : 380) * scale)
         el.style.transition = `opacity ${durMs}ms ${MOTION_EASE.inCss}, transform ${durMs}ms ${MOTION_EASE.inCss}`
       } else {
         const durMs = fastExit
-          ? MOTION_SPEC.handoffExitMs
+          ? HANDOFF_MS
           : Math.round(MOTION_SPEC.exitSec * 1000 * scale)
         el.style.transition = `opacity ${durMs}ms ${MOTION_EASE.outCss}, transform ${durMs}ms ${MOTION_EASE.outCss}`
       }
@@ -255,7 +231,6 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
     lastScrimFrame = initialFrame
     evaluateCoordinator(initialFrame, true)
 
-    // Subscribe for >=3-frame luma scrim updates + subtle <=12px parallax drift (direct DOM writes)
     const unsub = subscribeFrameTelemetry(({ displayedFrame }) => {
       if (Math.abs(displayedFrame - lastScrimFrame) >= 3) {
         lastScrimFrame = displayedFrame
@@ -267,7 +242,7 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
           window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
         if (!reduceMotion) {
           const t = Math.max(0, Math.min(1, (displayedFrame - startFrame) / span))
-          const driftY = (0.5 - t) * MOTION_SPEC.maxParallaxPx // strictly [-6px..+6px] (12px total)
+          const driftY = (0.5 - t) * MOTION_SPEC.maxParallaxPx
           el.style.setProperty("--drift-y", `${driftY.toFixed(1)}px`)
         }
       }
@@ -280,7 +255,7 @@ export function useFilmReady<T extends HTMLElement = HTMLDivElement>(
         currentActiveId = null
       }
     }
-  }, [groupId, startFrame, endFrame, tolerance, zone, mobileZone, parallax])
+  }, [groupId, startFrame, endFrame, tolerance, zone, mobileZone, minScrim, parallax])
 
   return ref
 }

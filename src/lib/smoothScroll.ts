@@ -1,38 +1,10 @@
-import { useEffect } from "react"
-import Lenis from "lenis"
+// Native hardware scroll engine — zero wheel-event hijacking, zero jank.
+// FrameBackdrop already applies silky per-frame easing to the WebP canvas;
+// letting the browser handle page scrolling natively keeps input latency at 0ms.
 
-export function useDesktopSmoothScroll(enabled: boolean) {
-  useEffect(() => {
-    if (!enabled || typeof window === "undefined") return
+export const SMOOTH_SCROLL_INTERCEPT = false
 
-    const isTouch =
-      window.matchMedia?.("(pointer: coarse)").matches ||
-      "ontouchstart" in window ||
-      window.innerWidth < 820
-    const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
-
-    // Phones & touch devices strictly keep crisp native scrolling
-    if (isTouch || reduceMotion) return
-
-    const lenis = new Lenis({
-      duration: 1.15,
-      easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
-      smoothWheel: true,
-      wheelMultiplier: 0.92,
-    })
-
-    let rafId = 0
-    const raf = (time: number) => {
-      if (!document.hidden) {
-        lenis.raf(time)
-      }
-      rafId = requestAnimationFrame(raf)
-    }
-    rafId = requestAnimationFrame(raf)
-
-    return () => {
-      cancelAnimationFrame(rafId)
-      lenis.destroy()
-    }
-  }, [enabled])
+export function useDesktopSmoothScroll(_enabled: boolean) {
+  void _enabled
+  // Intentionally native-scroll: avoids wheel-hijack lag and sticky desync.
 }

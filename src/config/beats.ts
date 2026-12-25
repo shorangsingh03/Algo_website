@@ -1,6 +1,5 @@
 // SINGLE BEAT TIMING, SAFE-ZONE & SYNC CONTRACT — ALGORHYTHM 2027
-// Timing comes from scroll runway heights (RUNWAY_HEIGHTS), NOT from time-based throttling.
-// Every behaviour change sits behind a flag here so anything can be switched back cleanly.
+// Balanced cinematic scroll runways: unhurried enough to appreciate every shot, never bloated.
 
 export type BeatSoundCue = "plunge" | "legacy" | "hyperjump" | "impact"
 export type BeatFlashKind = "hyperjump" | "factions" | "impact"
@@ -14,7 +13,6 @@ export type SafeZone =
   | "top-left"
   | "bottom-left"
 
-/** Feature flags (flip here to roll back any repair behaviour without touching components) */
 export const BEAT_LIMITER_MODE: BeatLimiterMode = "off"
 export const FILM_READY_GATING_ENABLED = true
 export const SINGLE_TEXT_LAYER_ENABLED = true
@@ -24,20 +22,20 @@ export const MAX_LAG_FRAMES_DESKTOP = 10
 export const MAX_LAG_FRAMES_MOBILE = 8
 export const BEAT_EFFECT_COOLDOWN_MS = 1500
 
-/** Scroll runway heights calibrated for ~55svh/s (600px/s on 1080p) relaxed scroll */
+/** Calibrated cinematic runway heights (balanced middle ground: deliberate, smooth pacing) */
 export const RUNWAY_HEIGHTS = {
-  about: "220svh",
-  plunge: "250svh",
-  horizon_line: "110svh",
-  legacy: "280svh",
-  hyperjump: "170svh",
-  factions: "250svh",
-  window: "195svh",
-  poster_arc: "330svh",
-  impact: "220svh",
-  manifest: "195svh",
-  gallery: "220svh",
-  credits: "280svh",
+  about: "160svh",
+  plunge: "195svh",
+  horizon_line: "115svh",
+  legacy: "240svh",
+  hyperjump: "155svh",
+  factions: "170svh",
+  window: "155svh",
+  poster_arc: "180svh",
+  impact: "180svh",
+  manifest: "160svh",
+  gallery: "165svh",
+  credits: "180svh",
 } as const
 
 export interface BeatConfig {
@@ -46,24 +44,16 @@ export interface BeatConfig {
   sectionId: string
   startFrame: number
   endFrame: number
-  /** Clear dark safe zone on desktop footage */
   safeZone: SafeZone
-  /** Portrait-aware safe zone on phone footage */
   mobileSafeZone: SafeZone
-  /** Minimum dwell time (ms) used ONLY when BEAT_LIMITER_MODE === 'lag-clamped' */
   minDwellMs: number
-  /** Maximum displayed frame advance rate (fps) used ONLY when BEAT_LIMITER_MODE === 'lag-clamped' */
   maxFrameRate: number
-  /** Optional frame where beat flash triggers when crossed moving forward */
   flashFrame?: number
   flashAtMs?: number
   flashMs?: number
   flashKind?: BeatFlashKind
-  /** Sound hook fired once per forward pass on crossing startFrame (with 1.5s cooldown) */
   soundCue?: BeatSoundCue
-  /** Displayed frame where beat UI enters */
   uiIn: number
-  /** Displayed frame where beat UI exits */
   uiOut: number
 }
 
@@ -77,9 +67,9 @@ export const INITIAL_BEATS: BeatConfig[] = [
     safeZone: "left",
     mobileSafeZone: "bottom",
     minDwellMs: 0,
-    maxFrameRate: 36,
+    maxFrameRate: 30,
     uiIn: 0,
-    uiOut: 72,
+    uiOut: 70,
   },
   {
     id: "about",
@@ -89,7 +79,7 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 112,
     safeZone: "left",
     mobileSafeZone: "center",
-    minDwellMs: 3600,
+    minDwellMs: 3200,
     maxFrameRate: 11,
     uiIn: 72,
     uiOut: 110,
@@ -102,8 +92,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 130,
     safeZone: "bottom",
     mobileSafeZone: "bottom",
-    minDwellMs: 4500,
-    maxFrameRate: 4.5,
+    minDwellMs: 3800,
+    maxFrameRate: 5,
     soundCue: "plunge",
     uiIn: 130,
     uiOut: 130,
@@ -116,7 +106,7 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 142,
     safeZone: "bottom",
     mobileSafeZone: "bottom",
-    minDwellMs: 2000,
+    minDwellMs: 1800,
     maxFrameRate: 6.5,
     uiIn: 130,
     uiOut: 141,
@@ -129,8 +119,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 176,
     safeZone: "top",
     mobileSafeZone: "top",
-    minDwellMs: 5000,
-    maxFrameRate: 7.2,
+    minDwellMs: 4800,
+    maxFrameRate: 7,
     soundCue: "legacy",
     uiIn: 142,
     uiOut: 174,
@@ -143,10 +133,10 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 198,
     safeZone: "center",
     mobileSafeZone: "center",
-    minDwellMs: 3000,
-    maxFrameRate: 7.8,
+    minDwellMs: 2600,
+    maxFrameRate: 8,
     flashFrame: 192,
-    flashAtMs: 2550,
+    flashAtMs: 2200,
     flashMs: 560,
     flashKind: "hyperjump",
     soundCue: "hyperjump",
@@ -161,13 +151,13 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 218,
     safeZone: "center",
     mobileSafeZone: "center",
-    minDwellMs: 4200,
-    maxFrameRate: 6.5,
-    flashFrame: 214,
-    flashAtMs: 3750,
-    flashMs: 540,
+    minDwellMs: 3400,
+    maxFrameRate: 7.5,
+    flashFrame: 215,
+    flashAtMs: 3000,
+    flashMs: 520,
     flashKind: "factions",
-    uiIn: 198,
+    uiIn: 202,
     uiOut: 213,
   },
   {
@@ -178,7 +168,7 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 252,
     safeZone: "top-left",
     mobileSafeZone: "top",
-    minDwellMs: 3500,
+    minDwellMs: 3000,
     maxFrameRate: 10,
     uiIn: 222,
     uiOut: 248,
@@ -204,8 +194,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 324,
     safeZone: "center",
     mobileSafeZone: "top",
-    minDwellMs: 4000,
-    maxFrameRate: 7.8,
+    minDwellMs: 3600,
+    maxFrameRate: 8,
     flashFrame: 295,
     flashAtMs: 140,
     flashMs: 600,
@@ -222,8 +212,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 352,
     safeZone: "center",
     mobileSafeZone: "center",
-    minDwellMs: 3500,
-    maxFrameRate: 9,
+    minDwellMs: 3000,
+    maxFrameRate: 10,
     uiIn: 324,
     uiOut: 352,
   },
@@ -235,8 +225,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 374,
     safeZone: "top",
     mobileSafeZone: "top",
-    minDwellMs: 4000,
-    maxFrameRate: 6,
+    minDwellMs: 3200,
+    maxFrameRate: 7.5,
     uiIn: 352,
     uiOut: 374,
   },
@@ -248,8 +238,8 @@ export const INITIAL_BEATS: BeatConfig[] = [
     endFrame: 398,
     safeZone: "center",
     mobileSafeZone: "center",
-    minDwellMs: 5000,
-    maxFrameRate: 5.5,
+    minDwellMs: 3800,
+    maxFrameRate: 6.5,
     uiIn: 374,
     uiOut: 398,
   },

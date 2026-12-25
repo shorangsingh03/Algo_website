@@ -29,11 +29,11 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
   const [isReturning] = useState<boolean>(() => readIntroSeen())
   const prologueScrimRef = useRef<HTMLParagraphElement>(null)
 
-  // Register hero in the single-layer exclusive coordinator so Hero fades out 200ms BEFORE About enters
-  const filmReadyRef = useFilmReady<HTMLDivElement>(0, 72, 2, {
+  const filmReadyRef = useFilmReady<HTMLDivElement>(0, 70, 2, {
     groupId: "hero",
     zone: "left",
     mobileZone: "bottom",
+    minScrim: 0.44,
     parallax: true,
   })
 
@@ -42,19 +42,18 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
     const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
 
     if (reduceMotion || isReturning) {
-      const tFast = window.setTimeout(() => setStage("hero"), reduceMotion ? 200 : 1150)
+      const tFast = window.setTimeout(() => setStage("hero"), reduceMotion ? 200 : 1100)
       return () => window.clearTimeout(tFast)
     }
 
     const tPrologue = window.setTimeout(() => setStage("prologue"), 1650)
-    const tHero = window.setTimeout(() => setStage("hero"), 3850)
+    const tHero = window.setTimeout(() => setStage("hero"), 3950)
     return () => {
       window.clearTimeout(tPrologue)
       window.clearTimeout(tHero)
     }
   }, [ignited, isReturning])
 
-  // Adaptive luma scrim on the prologue overlay (updates every >= 3 frames)
   useEffect(() => {
     if (stage !== "prologue") return
     let lastFrame = -999
@@ -63,7 +62,7 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
       if (!el) return
       const portrait = isPortraitViewport()
       const a = scrimFor(frame, "center", portrait ? "portrait" : "landscape")
-      el.style.setProperty("--scrim-a", a.toFixed(3))
+      el.style.setProperty("--scrim-a", Math.max(0.45, a).toFixed(3))
     }
     const init = getLatestFrameTelemetry().displayedFrame
     apply(init)
@@ -80,7 +79,7 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
     if (stage !== "hero") return
     const timer = window.setTimeout(() => {
       if (window.scrollY < 24) setShowIdleHint(true)
-    }, 3000)
+    }, 3200)
 
     const onScroll = () => {
       if (window.scrollY >= 24) {
@@ -96,17 +95,17 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
     }
   }, [stage])
 
-  const prologueDur = scaledSec(0.6, liteMode)
-  const heroDur = scaledSec(0.8, liteMode)
+  const prologueDur = scaledSec(0.75, liteMode)
+  const heroDur = scaledSec(0.95, liteMode)
+  const eventCountLabel = String(EVENTS.length).padStart(2, "0")
 
   return (
     <section
       data-frame-start="0"
       data-frame-end="72"
       aria-labelledby="hero-title"
-      className="section-nav-safe relative flex min-h-[100svh] w-full flex-col justify-end overflow-x-clip px-5 pb-10 sm:min-h-[112svh] sm:px-10 sm:pb-16 lg:px-16"
+      className="section-nav-safe relative flex min-h-[100svh] w-full flex-col justify-end overflow-x-clip px-5 pb-9 sm:min-h-[104svh] sm:px-10 sm:pb-12 lg:px-16"
     >
-      {/* Strict AnimatePresence mode="wait": prologue completely exits BEFORE hero enters */}
       <AnimatePresence mode="wait">
         {stage === "prologue" && (
           <motion.div
@@ -119,7 +118,7 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
           >
             <p
               ref={prologueScrimRef}
-              className="local-text-scrim font-cinema cinema-legible mx-auto w-full max-w-[min(92vw,34ch)] px-5 py-5 text-[clamp(1.3rem,5.4vw,2.6rem)] font-extralight leading-[1.35] tracking-[-0.01em] text-starlight [text-wrap:balance] sm:max-w-3xl"
+              className="local-text-scrim font-cinema cinema-legible mx-auto w-full max-w-[min(92vw,34ch)] px-5 py-5 text-[clamp(1.25rem,3.6vw,2.2rem)] font-normal leading-[1.36] tracking-[-0.02em] text-starlight/95 [text-wrap:balance] sm:max-w-3xl"
             >
               Have you ever <strong className="font-bold text-white">wondered</strong> what lies
               <br />
@@ -127,85 +126,89 @@ export default function SiteHero({ ignited }: { ignited: boolean }) {
             </p>
           </motion.div>
         )}
+      </AnimatePresence>
 
-        {stage === "hero" && (
-          <motion.div
-            key="hero-main"
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: heroDur, ease: MOTION_EASE.in }}
-            className="mx-auto w-full min-w-0 max-w-[1400px]"
-          >
-            <div ref={filmReadyRef} className="w-full min-w-0 will-change-[transform,opacity]">
-              <div className="motion-drift">
-                <div className="local-text-scrim w-full min-w-0 lg:max-w-[56vw]">
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 sm:gap-x-5">
-                    <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-stellar md:text-xs md:tracking-[0.26em]">
-                      I · {FESTIVAL.organisation}
-                    </span>
-                    <CountdownTimer />
-                  </div>
+      <div
+        ref={filmReadyRef}
+        className="mx-auto w-full min-w-0 max-w-[1380px] will-change-[transform,opacity]"
+      >
+        <motion.div
+          initial={false}
+          animate={stage === "hero" ? { opacity: 1, y: 0 } : { opacity: 0, y: 16 }}
+          transition={{ duration: heroDur, ease: MOTION_EASE.in }}
+          className={stage === "hero" ? "pointer-events-auto" : "pointer-events-none"}
+        >
+          <div className="motion-drift">
+            <div className="local-text-scrim w-full min-w-0 lg:max-w-[50vw]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="font-mono-hud text-[11px] uppercase tracking-[0.2em] text-stellar">
+                  {FESTIVAL.organisation}
+                </span>
+                <span aria-hidden="true" className="hidden h-3 w-px bg-starlight/25 sm:inline-block" />
+                <CountdownTimer />
+              </div>
 
-                  <h1
-                    id="hero-title"
-                    data-cursor-text
-                    className="reveal-blur font-wordmark cinema-legible mt-4 w-full max-w-full text-[clamp(1.45rem,7.2vw,2.75rem)] font-extrabold uppercase leading-[0.96] tracking-[0.015em] text-starlight md:text-[clamp(2rem,6vw,5.2rem)] md:leading-[0.94] md:tracking-[0.02em]"
-                  >
-                    {FESTIVAL.name}
-                  </h1>
+              <h1
+                id="hero-title"
+                data-cursor-text
+                className="font-wordmark hero-wordmark-tone mt-3.5 w-full max-w-full text-[clamp(1.85rem,7.2vw,2.9rem)] font-bold uppercase leading-[0.96] tracking-[0.04em] md:text-[clamp(2.6rem,4.8vw,4.35rem)] md:leading-[0.94] md:tracking-[0.05em]"
+              >
+                {FESTIVAL.name}
+              </h1>
 
-                  <p className="reveal-body font-cinema cinema-legible mt-5 max-w-[44ch] text-[16px] font-normal leading-relaxed text-starlight/95 md:text-[18px]">
-                    {FESTIVAL.tagline} Eight robotics, coding, and drone competitions on{" "}
-                    <strong className="font-semibold text-white">{FESTIVAL.dateLabel}</strong>.
-                  </p>
+              <p className="font-body cinema-legible mt-4 max-w-[46ch] text-[15px] font-normal leading-relaxed text-starlight/90 md:text-[16px]">
+                {FESTIVAL.tagline} {EVENTS.length} flagship robotics and coding arenas on{" "}
+                <strong className="font-semibold text-white">{FESTIVAL.dateLabel}</strong>.
+              </p>
 
-                  <div className="reveal-body mt-7 flex flex-wrap items-center gap-x-6 gap-y-3 sm:mt-8 sm:gap-x-7">
-                    <a
-                      href="#events"
-                      data-magnetic
-                      onClick={() => spaceAudio.onUi("tick")}
-                      className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.2em] md:tracking-[0.24em]"
-                    >
-                      <span>Explore {EVENTS.length} Missions</span>
-                      <ArrowUpRight className="h-4 w-4 text-stellar" />
-                    </a>
+              <div className="mt-6 flex flex-wrap items-center gap-x-7 gap-y-3 sm:mt-7">
+                <a
+                  href="#events"
+                  data-magnetic
+                  onClick={() => spaceAudio.onUi("tick")}
+                  className="cinema-link font-mono-hud min-h-[40px] text-[11px] uppercase tracking-[0.18em]"
+                >
+                  <span>Explore {EVENTS.length} Arenas</span>
+                  <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
+                </a>
 
-                    <a
-                      href="#about"
-                      onClick={() => spaceAudio.onUi("tick")}
-                      className="font-mono-hud inline-flex min-h-[44px] items-center text-xs uppercase tracking-[0.2em] text-starlight/85 transition hover:text-starlight md:tracking-[0.24em]"
-                    >
-                      Mission Briefing
-                    </a>
-                  </div>
-                </div>
-
-                {/* Feathered dark scrim behind hero info bar */}
-                <div className="local-text-scrim mt-9 flex flex-wrap items-center justify-between gap-4 border-t border-starlight/[0.18] pt-4 sm:mt-14 sm:pt-5">
-                  <div className="font-mono-hud cinema-legible flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] uppercase tracking-[0.16em] text-starlight/95 md:gap-x-8 md:text-xs md:tracking-[0.2em]">
-                    <span>{FESTIVAL.dateLabel} · {FESTIVAL.startTime} {FESTIVAL.timeZone}</span>
-                    <span>08 Arenas</span>
-                    <span>Wadala, Mumbai</span>
-                  </div>
-
-                  <a
-                    href="#about"
-                    onClick={() => spaceAudio.onUi("tick")}
-                    className="font-mono-hud cinema-legible inline-flex min-h-[44px] items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-starlight/95 transition hover:text-stellarlight md:text-xs md:tracking-[0.24em]"
-                  >
-                    <span>{showIdleHint ? "Scroll to enter orbit" : "Scroll"}</span>
-                    <ArrowDown
-                      aria-hidden="true"
-                      className={`h-3.5 w-3.5 text-stellar ${showIdleHint ? "animate-scroll-hint" : ""}`}
-                    />
-                  </a>
-                </div>
+                <a
+                  href="#about"
+                  onClick={() => spaceAudio.onUi("tick")}
+                  className="font-mono-hud inline-flex min-h-[40px] items-center text-[11px] uppercase tracking-[0.18em] text-starlight/75 transition hover:text-white"
+                >
+                  Mission Briefing
+                </a>
               </div>
             </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+
+            <div className="local-text-scrim mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-starlight/15 pt-4 sm:mt-11">
+              <div className="font-mono-hud cinema-legible flex flex-wrap items-center gap-x-6 gap-y-2 text-[11px] uppercase tracking-[0.15em] text-starlight/85 md:gap-x-8">
+                <span>
+                  <span className="font-tabular">{FESTIVAL.dateLabel}</span> ·{" "}
+                  <span className="font-tabular">{FESTIVAL.startTime}</span> {FESTIVAL.timeZone}
+                </span>
+                <span>
+                  <span className="font-tabular">{eventCountLabel}</span> Arenas
+                </span>
+                <span>Wadala, Mumbai</span>
+              </div>
+
+              <a
+                href="#about"
+                onClick={() => spaceAudio.onUi("tick")}
+                className="font-mono-hud cinema-legible inline-flex min-h-[40px] items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-starlight/85 transition hover:text-stellarlight"
+              >
+                <span>{showIdleHint ? "Scroll to enter orbit" : "Scroll"}</span>
+                <ArrowDown
+                  aria-hidden="true"
+                  className={`h-3.5 w-3.5 text-stellar ${showIdleHint ? "animate-scroll-hint" : ""}`}
+                />
+              </a>
+            </div>
+          </div>
+        </motion.div>
+      </div>
     </section>
   )
 }

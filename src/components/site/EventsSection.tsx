@@ -12,7 +12,8 @@ import {
   Users,
   X,
 } from "lucide-react"
-import { EVENTS, FACTION_META, type FestivalEvent } from "@/content/algorhythm"
+import { FACTION_META, type FestivalEvent } from "@/content/algorhythm"
+import { OFFICIAL_EVENTS } from "@/content/events2027"
 import { RUNWAY_HEIGHTS } from "@/config/beats"
 import { useFilmReady } from "@/lib/useFilmReady"
 import { spaceAudio } from "@/lib/audio"
@@ -22,12 +23,15 @@ const ConstellationMap = lazy(() => import("@/components/site/ConstellationMap")
 
 type ViewMode = "cylinder" | "constellation"
 
+const isExternalUrl = (url?: string) => Boolean(url && /^https?:\/\//i.test(url))
+
 export default function EventsSection() {
   const { openPassModal, liteMode } = useSiteExperience()
   const filmReadyRef = useFilmReady<HTMLDivElement>(252, 294, 4, {
     groupId: "poster_arc",
     zone: "bottom",
     mobileZone: "bottom",
+    minScrim: 0.5,
     parallax: false,
   })
   const [mode, setMode] = useState<ViewMode>("cylinder")
@@ -45,8 +49,9 @@ export default function EventsSection() {
   const dragStartRef = useRef<{ x: number; moved: boolean } | null>(null)
   const dossierSwipeStartY = useRef<number | null>(null)
 
-  const count = EVENTS.length
-  const active = EVENTS[activeIdx]
+  const events = OFFICIAL_EVENTS as unknown as FestivalEvent[]
+  const count = events.length
+  const active = events[activeIdx] ?? events[0]
   const faction = FACTION_META[active.faction]
 
   useEffect(() => {
@@ -86,7 +91,7 @@ export default function EventsSection() {
     const onSelect = (e: Event) => {
       const id = (e as CustomEvent<{ id?: string }>).detail?.id
       if (!id) return
-      const idx = EVENTS.findIndex((ev) => ev.id === id)
+      const idx = events.findIndex((ev) => ev.id === id)
       if (idx >= 0) {
         setHasInteracted(true)
         setMode("cylinder")
@@ -98,7 +103,7 @@ export default function EventsSection() {
     }
     window.addEventListener("algorhythm:select-event", onSelect)
     return () => window.removeEventListener("algorhythm:select-event", onSelect)
-  }, [scrollMobileTo])
+  }, [events, scrollMobileTo])
 
   useEffect(() => {
     if (isMobile || hasInteracted || liteMode || dossier || mode !== "cylinder") return
@@ -118,7 +123,7 @@ export default function EventsSection() {
     const update = () =>
       setStageBox({
         w: el.clientWidth || window.innerWidth,
-        h: el.clientHeight || Math.round(window.innerHeight * 0.58),
+        h: el.clientHeight || Math.round(window.innerHeight * 0.56),
       })
     update()
     const ro = new ResizeObserver(update)
@@ -198,11 +203,11 @@ export default function EventsSection() {
     }
   }, [dossier])
 
-  // Desktop 3D cylinder geometry (100% unchanged)
-  const posterH = Math.max(320, Math.min(stageBox.h * 0.96, 560))
-  const posterW = Math.min(posterH * 0.78, stageBox.w * 0.36)
-  const radius = Math.max(stageBox.w * 0.44, posterW * 2.05)
-  const stepDeg = 25
+  // Tuned 5-poster curved cylinder geometry: wider 32° step gives all 5 arenas commanding breathing room
+  const posterH = Math.max(280, Math.min(stageBox.h * 0.92, 460))
+  const posterW = Math.min(posterH * 0.8, stageBox.w * 0.34)
+  const radius = Math.max(stageBox.w * 0.42, posterW * 1.95)
+  const stepDeg = 32
 
   const signedOffset = (idx: number) => {
     let diff = idx - activeIdx
@@ -231,20 +236,20 @@ export default function EventsSection() {
       <div className="mobile-poster-section section-nav-safe flex min-h-[100dvh] w-full flex-col justify-start px-5 pb-12 sm:px-10 md:sticky md:top-0 md:justify-center lg:px-14">
         <div
           ref={filmReadyRef}
-          className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1440px] flex-col will-change-[transform,opacity]"
+          className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1400px] flex-col will-change-[transform,opacity]"
         >
-          {/* Compact Header Bar */}
-          <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/[0.18] pb-2.5 md:gap-3 md:pb-3.5">
+          {/* Header Bar */}
+          <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/15 pb-3 md:gap-3">
             <div>
-              <span className="font-mono-hud text-[11px] uppercase tracking-[0.24em] text-stellar md:text-xs md:tracking-[0.3em]">
-                IV · Observation Deck
+              <span className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-stellar md:text-xs">
+                IV · Observation Deck · 05 Official Arenas
               </span>
-              <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-extralight tracking-[-0.02em] text-starlight/90 md:mt-1.5 md:text-[30px] md:leading-[1.15]">
+              <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-normal tracking-[-0.02em] text-starlight/90 md:text-[26px] md:leading-[1.15]">
                 The <strong className="font-bold text-white">Poster</strong> Arc.
               </h2>
             </div>
 
-            <div className="font-mono-hud flex items-center gap-4 text-[11px] uppercase tracking-[0.16em] md:gap-6 md:text-xs md:tracking-[0.2em]">
+            <div className="font-mono-hud flex items-center gap-5 text-[11px] uppercase tracking-[0.16em] md:gap-6 md:text-xs">
               <button
                 type="button"
                 onClick={() => {
@@ -252,10 +257,10 @@ export default function EventsSection() {
                   setMode("cylinder")
                   spaceAudio.onUi("tick")
                 }}
-                className={`min-h-[44px] border-b pb-1 transition ${
+                className={`min-h-[40px] border-b pb-1 transition ${
                   mode === "cylinder"
-                    ? "border-stellar text-starlight"
-                    : "border-transparent text-starlight/75 hover:text-starlight"
+                    ? "border-stellar text-white"
+                    : "border-transparent text-starlight/65 hover:text-white"
                 }`}
               >
                 Poster Arc
@@ -267,10 +272,10 @@ export default function EventsSection() {
                   setMode("constellation")
                   spaceAudio.onUi("tick")
                 }}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 border-b pb-1 transition ${
+                className={`inline-flex min-h-[40px] items-center gap-1.5 border-b pb-1 transition ${
                   mode === "constellation"
-                    ? "border-stellar text-starlight"
-                    : "border-transparent text-starlight/75 hover:text-starlight"
+                    ? "border-stellar text-white"
+                    : "border-transparent text-starlight/65 hover:text-white"
                 }`}
               >
                 <Sparkles className="h-3.5 w-3.5 text-stellar" />
@@ -281,7 +286,7 @@ export default function EventsSection() {
 
           {mode === "cylinder" ? (
             isMobile ? (
-              /* ================= MOBILE POSTER ARC (<= 820px — UNCHANGED) ================= */
+              /* ================= MOBILE 5-POSTER ARC (<= 820px) ================= */
               <div className="mt-3 flex w-full min-w-0 flex-col items-center">
                 <div className="relative -mx-5 w-screen overflow-hidden">
                   <div
@@ -292,7 +297,7 @@ export default function EventsSection() {
                     className="no-scrollbar flex snap-x snap-mandatory items-center gap-[1.5vw] overflow-x-auto px-[17vw] py-1.5"
                     style={{ scrollSnapType: "x mandatory" }}
                   >
-                    {EVENTS.map((ev, idx) => {
+                    {events.map((ev, idx) => {
                       const isLit = idx === activeIdx
                       return (
                         <button
@@ -314,10 +319,10 @@ export default function EventsSection() {
                           style={{
                             transform: isLit ? "scale(1)" : "scale(0.82)",
                           }}
-                          className={`relative aspect-[3/4] h-[min(46svh,88vw)] max-h-[46svh] w-[66vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
+                          className={`relative aspect-[4/5] h-[min(46svh,88vw)] max-h-[46svh] w-[66vw] shrink-0 snap-center overflow-hidden bg-[#050505] transition-transform duration-300 ease-out focus:outline-none ${
                             isLit
                               ? "ring-1 ring-[#E8B35A] shadow-[0_18px_46px_rgba(0,0,0,0.88)]"
-                              : "ring-1 ring-starlight/[0.18]"
+                              : "ring-1 ring-starlight/15"
                           }`}
                         >
                           <img
@@ -337,13 +342,12 @@ export default function EventsSection() {
                   </div>
                 </div>
 
-                {/* High-contrast caption row over adaptive scrim */}
                 <div className="local-text-scrim mt-3 flex w-full min-w-0 flex-col items-center pb-3 text-center">
-                  <div className="font-mono-hud cinema-legible flex items-center gap-3 text-xs uppercase tracking-[0.2em]">
-                    <span className="font-medium text-white">
+                  <div className="font-mono-hud cinema-legible flex items-center gap-3 text-xs uppercase tracking-[0.18em]">
+                    <span className="font-tabular font-medium text-white">
                       {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
                     </span>
-                    <span className="text-starlight/45">·</span>
+                    <span className="text-starlight/40">·</span>
                     <span style={{ color: faction.hex }}>{faction.name}</span>
                   </div>
 
@@ -358,32 +362,46 @@ export default function EventsSection() {
                         spaceAudio.onUi("tick")
                         setDossier(active)
                       }}
-                      className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-starlight/45 bg-[#050505]/65 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition active:scale-[0.98]"
+                      className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 border border-starlight/40 bg-[#050505]/70 px-3 text-[11px] uppercase tracking-[0.14em] text-starlight transition active:scale-[0.98]"
                     >
                       <span>Open Dossier</span>
                     </button>
 
-                    <a
-                      href={active.formUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => spaceAudio.onUi("tick")}
-                      className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-medium uppercase tracking-[0.16em] text-[#050505] transition active:scale-[0.98]"
-                    >
-                      <span>Register</span>
-                      <ArrowUpRight className="h-3.5 w-3.5" />
-                    </a>
+                    {isExternalUrl(active.formUrl) ? (
+                      <a
+                        href={active.formUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => spaceAudio.onUi("tick")}
+                        className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#050505] transition active:scale-[0.98]"
+                      >
+                        <span>Register</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          spaceAudio.onUi("tick")
+                          setDossier(active)
+                        }}
+                        className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#050505] transition active:scale-[0.98]"
+                      >
+                        <span>Arena Info</span>
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
             ) : (
-              /* ================= DESKTOP 3D CYLINDER ARC (> 820px — UNCHANGED) ================= */
-              <div className="mt-5 flex flex-col items-center">
+              /* ================= DESKTOP 5-POSTER 3D ARC (> 820px) ================= */
+              <div className="mt-4 flex flex-col items-center">
                 <div
                   ref={stageRef}
                   role="region"
                   aria-roledescription="carousel"
-                  aria-label="ALGORHYTHM 2027 Mission Poster Cylinder"
+                  aria-label="ALGORHYTHM 2027 5-Event Poster Arc"
                   onPointerDown={(e) => {
                     setHasInteracted(true)
                     dragStartRef.current = { x: e.clientX, moved: false }
@@ -405,9 +423,9 @@ export default function EventsSection() {
                     dragStartRef.current = null
                   }}
                   style={{ perspective: "1450px", touchAction: "pan-y" }}
-                  className="relative flex h-[min(58vh,560px)] min-h-[340px] w-full select-none items-center justify-center overflow-hidden"
+                  className="relative flex h-[min(50vh,460px)] min-h-[290px] w-full select-none items-center justify-center overflow-hidden"
                 >
-                  {EVENTS.map((ev, idx) => {
+                  {events.map((ev, idx) => {
                     const offset = signedOffset(idx)
                     const abs = Math.abs(offset)
                     const isLit = offset === 0
@@ -416,8 +434,8 @@ export default function EventsSection() {
                     const rad = (angle * Math.PI) / 180
                     const tx = Math.sin(rad) * radius
                     const tz = (Math.cos(rad) - 1) * radius
-                    const scale = isLit ? 1 : abs === 1 ? 0.82 : 0.68
-                    const imgOpacity = isLit ? 1 : abs === 1 ? 0.5 : 0.28
+                    const scale = isLit ? 1 : abs === 1 ? 0.84 : 0.7
+                    const imgOpacity = isLit ? 1 : abs === 1 ? 0.55 : 0.3
 
                     return (
                       <button
@@ -438,7 +456,7 @@ export default function EventsSection() {
                         style={{
                           width: `${posterW.toFixed(0)}px`,
                           height: `${posterH.toFixed(0)}px`,
-                          transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.78).toFixed(1)}deg) scale(${scale})`,
+                          transform: `translate3d(${tx.toFixed(1)}px, 0px, ${tz.toFixed(1)}px) rotateY(${(-angle * 0.72).toFixed(1)}deg) scale(${scale})`,
                           opacity: visible ? 1 : 0,
                           zIndex: 20 - abs,
                           pointerEvents: visible ? "auto" : "none",
@@ -459,39 +477,36 @@ export default function EventsSection() {
                           style={{ opacity: imgOpacity }}
                           className="h-full w-full object-cover transition-opacity duration-500 group-hover:opacity-90"
                         />
-                        <span className="font-mono-hud cinema-legible absolute bottom-3 left-3.5 text-xs tracking-[0.2em] text-starlight">
-                          0{idx + 1}
-                        </span>
                       </button>
                     )
                   })}
                 </div>
 
-                {/* High-contrast Caption Row over adaptive dark scrim */}
-                <div className="local-text-scrim mt-5 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/[0.22] pt-5 sm:flex-row">
+                {/* Caption & Controls */}
+                <div className="local-text-scrim mt-4 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/20 pt-4 sm:flex-row">
                   <div className="text-center sm:text-left">
-                    <div className="font-mono-hud cinema-legible flex items-center justify-center gap-3 text-sm uppercase tracking-[0.22em] sm:justify-start">
-                      <span className="font-medium text-white">
+                    <div className="font-mono-hud cinema-legible flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em] sm:justify-start">
+                      <span className="font-tabular font-medium text-white">
                         {String(activeIdx + 1).padStart(2, "0")} / {String(count).padStart(2, "0")}
                       </span>
-                      <span className="text-starlight/45">·</span>
+                      <span className="text-starlight/40">·</span>
                       <span style={{ color: faction.hex }}>{faction.name}</span>
                     </div>
-                    <h3 className="font-cinema cinema-legible mt-1.5 text-3xl font-semibold text-white md:text-[36px]">
+                    <h3 className="font-cinema cinema-legible mt-1 text-2xl font-semibold text-white md:text-[26px]">
                       {active.name}
                     </h3>
                   </div>
 
                   <div className="flex flex-wrap items-center justify-center gap-6">
                     <div className="flex items-center gap-3">
-                      <span className="font-mono-hud cinema-legible hidden text-xs uppercase tracking-[0.18em] text-starlight/90 lg:inline">
+                      <span className="font-mono-hud cinema-legible hidden text-xs uppercase tracking-[0.14em] text-starlight/80 lg:inline">
                         Use ← / → keys or drag
                       </span>
                       <button
                         type="button"
                         onClick={() => rotateBy(-1, true)}
                         aria-label="Previous poster"
-                        className="inline-flex h-12 w-12 items-center justify-center border border-starlight/35 bg-[#050505]/55 text-starlight transition hover:border-stellar hover:text-stellar"
+                        className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 bg-[#050505]/70 text-starlight transition hover:border-stellar hover:text-stellar"
                       >
                         <ArrowLeft className="h-4 w-4" />
                       </button>
@@ -499,7 +514,7 @@ export default function EventsSection() {
                         type="button"
                         onClick={() => rotateBy(1, true)}
                         aria-label="Next poster"
-                        className="inline-flex h-12 w-12 items-center justify-center border border-starlight/35 bg-[#050505]/55 text-starlight transition hover:border-stellar hover:text-stellar"
+                        className="inline-flex h-11 w-11 items-center justify-center border border-starlight/30 bg-[#050505]/70 text-starlight transition hover:border-stellar hover:text-stellar"
                       >
                         <ArrowRight className="h-4 w-4" />
                       </button>
@@ -512,7 +527,7 @@ export default function EventsSection() {
                         spaceAudio.onUi("tick")
                         setDossier(active)
                       }}
-                      className="font-mono-hud inline-flex min-h-[46px] items-center gap-2 border border-starlight/50 bg-[#050505]/65 px-5 text-xs uppercase tracking-[0.22em] text-white transition hover:border-stellar hover:text-stellarlight"
+                      className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/50 bg-[#050505]/80 px-5 text-xs uppercase tracking-[0.18em] text-white transition hover:border-stellar hover:text-stellarlight"
                     >
                       <span>Open Dossier</span>
                       <ArrowUpRight className="h-4 w-4 text-stellar" />
@@ -525,8 +540,8 @@ export default function EventsSection() {
             <div className="mt-4">
               <Suspense
                 fallback={
-                  <div className="flex aspect-[16/10] w-full items-center justify-center border-y border-starlight/[0.16] font-mono-hud text-xs uppercase tracking-[0.24em] text-starlight/70">
-                    Mapping star coordinates...
+                  <div className="flex aspect-[16/9] w-full items-center justify-center border-y border-starlight/15 font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/70">
+                    Mapping 5-star coordinates...
                   </div>
                 }
               >
@@ -543,7 +558,7 @@ export default function EventsSection() {
                 />
               </Suspense>
               <div className="local-text-scrim mt-4 flex flex-wrap items-center justify-between gap-4">
-                <p className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.2em] text-white">
+                <p className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.18em] text-white">
                   {active.name} · {faction.name}
                 </p>
                 <button
@@ -552,7 +567,7 @@ export default function EventsSection() {
                     spaceAudio.onUi("tick")
                     setDossier(active)
                   }}
-                  className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.22em]"
+                  className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.18em]"
                 >
                   <span>Open Dossier</span>
                   <ArrowUpRight className="h-4 w-4 text-stellar" />
@@ -563,7 +578,7 @@ export default function EventsSection() {
         </div>
       </div>
 
-      {/* MISSION DOSSIER (mounted outside filmReadyRef — UNCHANGED) */}
+      {/* MISSION DOSSIER (Bottom Sheet on phone, Right Drawer on desktop — valid Tailwind v3 opacity) */}
       <AnimatePresence>
         {dossier && (
           <motion.div
@@ -575,7 +590,7 @@ export default function EventsSection() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.24 }}
             onClick={() => setDossier(null)}
-            className="fixed inset-0 z-[70] flex items-end justify-end bg-[#050505]/76 md:items-stretch"
+            className="fixed inset-0 z-[70] flex items-end justify-end bg-[#050505]/80 backdrop-blur-sm md:items-stretch"
           >
             <motion.aside
               initial={isMobile ? { y: "100%" } : { x: "100%" }}
@@ -597,7 +612,7 @@ export default function EventsSection() {
                     setDossier(null)
                   }
                 }}
-                className="flex shrink-0 flex-col border-b border-starlight/[0.16] px-5 py-3.5 sm:px-8 sm:py-4"
+                className="flex shrink-0 flex-col border-b border-starlight/15 px-5 py-3.5 sm:px-8 sm:py-4"
               >
                 <span
                   aria-hidden="true"
@@ -605,7 +620,7 @@ export default function EventsSection() {
                 />
                 <div className="flex items-center justify-between gap-4">
                   <span
-                    className="font-mono-hud text-xs uppercase tracking-[0.22em]"
+                    className="font-mono-hud text-xs uppercase tracking-[0.18em]"
                     style={{ color: FACTION_META[dossier.faction].hex }}
                   >
                     Dossier · {FACTION_META[dossier.faction].name}
@@ -614,7 +629,7 @@ export default function EventsSection() {
                     type="button"
                     onClick={() => setDossier(null)}
                     aria-label="Close mission dossier"
-                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/25 px-3.5 text-xs uppercase tracking-[0.2em] text-starlight transition hover:border-stellar hover:text-stellar"
+                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/25 px-3.5 text-xs uppercase tracking-[0.16em] text-starlight transition hover:border-stellar hover:text-stellar"
                   >
                     <X className="h-4 w-4" /> Close
                   </button>
@@ -632,55 +647,55 @@ export default function EventsSection() {
                     className="aspect-[4/5] w-36 object-cover sm:col-span-5 sm:w-full"
                   />
                   <div className="sm:col-span-7">
-                    <h3 className="font-cinema text-2xl font-semibold tracking-[-0.02em] text-starlight sm:text-3xl">
+                    <h3 className="font-cinema text-2xl font-semibold tracking-[-0.02em] text-white sm:text-3xl">
                       {dossier.name}
                     </h3>
-                    <p className="mt-2 text-[16px] font-medium leading-snug text-stellarlight md:text-[17px]">
+                    <p className="font-body mt-2 text-[16px] font-medium leading-snug text-stellarlight md:text-[17px]">
                       {dossier.hook}
                     </p>
-                    <p className="mt-2.5 text-[16px] leading-relaxed text-starlight/90 md:text-[17px]">
+                    <p className="font-body mt-2.5 text-[15px] leading-relaxed text-starlight/90 md:text-[16px]">
                       {dossier.summary}
                     </p>
                   </div>
                 </div>
 
                 <div className="mt-5 border-l-2 border-stellar pl-4">
-                  <span className="font-mono-hud block text-xs uppercase tracking-[0.2em] text-starlight/70">
+                  <span className="font-mono-hud block text-xs uppercase tracking-[0.18em] text-starlight/65">
                     Signature Moment
                   </span>
-                  <p className="mt-1 text-[16px] italic text-starlight/95 md:text-[17px]">
+                  <p className="font-body mt-1 text-[15px] italic text-starlight/95 md:text-[16px]">
                     {dossier.signatureMoment}
                   </p>
                 </div>
 
-                <dl className="mt-6 grid grid-cols-1 gap-4 border-y border-starlight/[0.16] py-5 sm:grid-cols-3">
+                <dl className="mt-6 grid grid-cols-1 gap-4 border-y border-starlight/15 py-5 sm:grid-cols-3">
                   <div className="flex items-start gap-2.5">
                     <Layers className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
+                      <dt className="font-mono-hud text-xs uppercase tracking-[0.16em] text-starlight/65">
                         Format
                       </dt>
-                      <dd className="mt-0.5 text-[16px] text-starlight md:text-[15px]">{dossier.format}</dd>
+                      <dd className="font-body mt-0.5 text-[15px] text-white">{dossier.format}</dd>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-2.5">
                     <Users className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
+                      <dt className="font-mono-hud text-xs uppercase tracking-[0.16em] text-starlight/65">
                         Team Size
                       </dt>
-                      <dd className="mt-0.5 text-[16px] text-starlight md:text-[15px]">{dossier.teamSize}</dd>
+                      <dd className="font-body mt-0.5 text-[15px] text-white">{dossier.teamSize}</dd>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-2.5">
                     <Ticket className="mt-0.5 h-4 w-4 shrink-0 text-stellar" />
                     <div>
-                      <dt className="font-mono-hud text-xs uppercase tracking-[0.18em] text-starlight/70">
+                      <dt className="font-mono-hud text-xs uppercase tracking-[0.16em] text-starlight/65">
                         Entry Fee
                       </dt>
-                      <dd className="font-mono-hud mt-0.5 text-[16px] text-stellarlight md:text-[15px]">
+                      <dd className="font-tabular mt-0.5 text-[15px] text-stellarlight">
                         {dossier.fee}
                       </dd>
                     </div>
@@ -691,41 +706,51 @@ export default function EventsSection() {
                   <button
                     type="button"
                     onClick={() => jumpToScheduleRow(dossier.id)}
-                    className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.2em]"
+                    className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.16em]"
                   >
                     <Calendar className="h-4 w-4 text-stellar" />
                     <span>See schedule &amp; venue</span>
                   </button>
 
-                  {dossier.rulebookUrl && (
+                  {dossier.rulebookUrl ? (
                     <a
                       href={dossier.rulebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => spaceAudio.onUi("tick")}
-                      className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.2em]"
+                      className="cinema-link font-mono-hud min-h-[44px] text-xs uppercase tracking-[0.16em]"
                     >
                       <FileText className="h-4 w-4 text-stellar" />
                       <span>Download rulebook</span>
                     </a>
+                  ) : (
+                    <span className="font-mono-hud text-xs uppercase tracking-[0.16em] text-starlight/50">
+                      Dedicated arena portal coming soon
+                    </span>
                   )}
                 </div>
               </div>
 
               <div
-                className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-starlight/[0.16] bg-[#050505] px-5 py-3.5 sm:px-8 sm:py-4"
+                className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-starlight/15 bg-[#050505] px-5 py-3.5 sm:px-8 sm:py-4"
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 1rem))" }}
               >
-                <a
-                  href={dossier.formUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => spaceAudio.onUi("tick")}
-                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-xs font-medium uppercase tracking-[0.2em] text-[#050505] transition hover:bg-stellarlight"
-                >
-                  <span>Register Now</span>
-                  <ArrowUpRight className="h-4 w-4" />
-                </a>
+                {isExternalUrl(dossier.formUrl) ? (
+                  <a
+                    href={dossier.formUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => spaceAudio.onUi("tick")}
+                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#050505] transition hover:bg-stellarlight"
+                  >
+                    <span>Register Now</span>
+                    <ArrowUpRight className="h-4 w-4" />
+                  </a>
+                ) : (
+                  <span className="font-mono-hud inline-flex min-h-[44px] items-center border border-stellar/45 px-4 text-xs uppercase tracking-[0.16em] text-stellar">
+                    Registration opening soon
+                  </span>
+                )}
 
                 <button
                   type="button"
@@ -735,7 +760,7 @@ export default function EventsSection() {
                     setDossier(null)
                     openPassModal(id)
                   }}
-                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 text-xs uppercase tracking-[0.2em] text-starlight/85 transition hover:text-stellarlight"
+                  className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 text-xs uppercase tracking-[0.16em] text-starlight/85 transition hover:text-stellarlight"
                 >
                   <Ticket className="h-4 w-4 text-stellar" />
                   <span>Boarding Pass</span>

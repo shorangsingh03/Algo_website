@@ -1,6 +1,5 @@
 // SINGLE MEDIA & EXPOSURE CONFIGURATION
-// v7 updates portrait & portrait-lite crops (legacy ship focusX 0.35, hyperjump 0.46) with Part 1 contrast grade baked in.
-// Desktop remains pinned on v6 (zero visual or performance change).
+// Desktop uses v6 graded frames; portrait & portrait-lite use v7 graded frames.
 
 export type SceneKey =
   | "hero"
@@ -15,12 +14,9 @@ export interface SceneGrade {
   key: SceneKey
   startFrame: number
   endFrame: number
-  /** Disabled at runtime (transparent / 0) because contrast grade is baked into exported frames */
   liftColor: string
   liftOpacity: number
-  /** Subtle torch specular tint (RGB triplet, desktop soft-light only — never lifts pure black) */
   torchRgb: string
-  /** Ambient dust particle tint (RGB triplet) and whether dust renders on this scene */
   dustRgb: string
   dustActive: boolean
 }
@@ -46,7 +42,6 @@ export interface SceneRange {
   mapY: number
 }
 
-// Calibrated for v7 portrait crops: capital ship nose kept cleanly inside frame (0.35), hyperjump thrusters centered (0.46)
 export const PORTRAIT_FOCUS_STOPS: PortraitFocusStop[] = [
   { name: "hero", startFrame: 0, endFrame: 111, focusX: 0.82, zoom: 1.0 },
   { name: "plunge", startFrame: 112, endFrame: 141, focusX: 0.5, zoom: 1.0 },
@@ -209,7 +204,7 @@ export const STORY_SECTORS: SceneRange[] = [
     href: "#about",
     startFrame: 72,
     endFrame: 142,
-    summary: "VIT Mumbai's flagship technical festival across robotics, drones, and code.",
+    summary: "VIT Mumbai's flagship technical festival across robotics and code.",
     mapX: 28,
     mapY: 40,
   },
@@ -229,11 +224,11 @@ export const STORY_SECTORS: SceneRange[] = [
     id: "events",
     roman: "IV",
     name: "Observation Deck",
-    coords: "08 ARENAS",
+    coords: "05 ARENAS",
     href: "#window-view",
     startFrame: 218,
     endFrame: 294,
-    summary: "Eight competitions arranged on the dark poster arc and star constellations.",
+    summary: "Five flagship robotics and coding arenas arranged on the poster arc and constellations.",
     mapX: 64,
     mapY: 32,
   },
@@ -245,7 +240,7 @@ export const STORY_SECTORS: SceneRange[] = [
     href: "#core-impact",
     startFrame: 294,
     endFrame: 374,
-    summary: "One-day campus schedule, entry passes, and floor archives.",
+    summary: "One-day campus launch window, schedule updates, and arena floor archives.",
     mapX: 79,
     mapY: 62,
   },
@@ -257,7 +252,7 @@ export const STORY_SECTORS: SceneRange[] = [
     href: "#committee",
     startFrame: 374,
     endFrame: 423,
-    summary: "Technical Council office bearers, partners, FAQ, and Crew Boarding Pass.",
+    summary: "Technical Council office bearers, FAQ, registration, and Crew Boarding Pass.",
     mapX: 90,
     mapY: 38,
   },

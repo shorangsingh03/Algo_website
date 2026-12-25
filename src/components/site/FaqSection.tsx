@@ -33,7 +33,7 @@ export default function FaqSection() {
             <span className="reveal-row font-mono-hud block text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
               VI · Process FAQ
             </span>
-            <h2 className="mobile-headline font-cinema cinema-legible mt-4 text-3xl font-extralight tracking-[-0.02em] text-starlight sm:text-4xl">
+            <h2 className="mobile-headline font-cinema cinema-legible mt-4 text-2xl font-normal tracking-[-0.02em] text-starlight sm:text-3xl">
               <span className="reveal-line-clip">
                 <span className="reveal-line" style={{ "--stagger-i": 0 } as CSSProperties}>
                   Before you <strong className="font-bold text-white">launch</strong>.
@@ -56,7 +56,7 @@ export default function FaqSection() {
                     }}
                     className="flex min-h-[56px] w-full items-center justify-between gap-4 py-4 text-left"
                   >
-                    <span className="cinema-legible text-[16px] font-medium text-white md:text-[18px]">
+                    <span className="cinema-legible text-[15px] font-medium text-white md:text-[16px]">
                       {item.question}
                     </span>
                     <Plus
@@ -75,7 +75,7 @@ export default function FaqSection() {
                         className="overflow-hidden"
                       >
                         <div className="pb-5">
-                          <p className="cinema-legible text-[16px] font-normal leading-relaxed text-starlight/95 md:text-[17px]">
+                          <p className="cinema-legible text-[14.5px] font-normal leading-relaxed text-starlight/90 md:text-[15px]">
                             {item.answer}
                           </p>
                           {item.linkHref && item.linkLabel && (

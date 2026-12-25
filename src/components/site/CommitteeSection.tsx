@@ -8,6 +8,7 @@ export default function CommitteeSection() {
     groupId: "credits",
     zone: "center",
     mobileZone: "center",
+    minScrim: 0.58,
     parallax: true,
   })
 
@@ -21,21 +22,21 @@ export default function CommitteeSection() {
       id="committee"
       data-frame-start="374"
       data-frame-end="398"
-      className="cv-section mobile-section-safe relative min-h-[100svh] px-5 pb-24 pt-[var(--nav-clear-top)] text-center sm:px-10 md:min-h-[var(--runway-h)] md:p-0"
+      className="cv-section mobile-section-safe relative min-h-[100svh] px-5 pb-20 pt-[var(--nav-clear-top)] text-center sm:px-10 md:min-h-[var(--runway-h)] md:p-0"
       style={{ ["--runway-h" as string]: RUNWAY_HEIGHTS.credits }}
     >
-      <div className="section-nav-safe flex min-h-[100svh] w-full flex-col items-center justify-center md:sticky md:top-0 md:px-10 md:pb-16">
+      <div className="section-nav-safe flex min-h-[100svh] w-full flex-col items-center justify-center md:sticky md:top-0 md:px-10 md:pb-12">
         <div
           ref={filmReadyRef}
           className="relative z-10 mx-auto w-full max-w-[1160px] will-change-[transform,opacity]"
         >
           <div className="motion-drift">
             <div className="local-text-scrim mx-auto max-w-2xl">
-              <span className="reveal-row font-mono-hud block text-[11px] uppercase tracking-[0.3em] text-stellar md:text-xs md:tracking-[0.34em]">
+              <span className="reveal-row font-mono-hud block text-[11px] uppercase tracking-[0.28em] text-stellar md:text-xs md:tracking-[0.3em]">
                 VI · Closing Credits
               </span>
 
-              <h2 className="mobile-headline font-cinema cinema-legible mx-auto mt-4 text-[clamp(2rem,4.5vw,3.4rem)] font-extralight tracking-[-0.02em] text-starlight [text-wrap:balance]">
+              <h2 className="mobile-headline font-cinema cinema-legible mx-auto mt-3 text-[clamp(1.75rem,3vw,2.5rem)] font-normal tracking-[-0.025em] text-starlight [text-wrap:balance]">
                 <span className="reveal-line-clip">
                   <span className="reveal-line" style={{ "--stagger-i": 0 } as CSSProperties}>
                     Directed by the <strong className="font-bold text-white">Technical Council</strong>
@@ -44,30 +45,30 @@ export default function CommitteeSection() {
               </h2>
             </div>
 
-            <div className="local-text-scrim mx-auto mt-10 max-w-xl space-y-8 sm:mt-12 sm:space-y-9">
+            <div className="local-text-scrim mx-auto mt-8 max-w-xl space-y-6 sm:mt-9 sm:space-y-7">
               {COMMITTEE.map((member, idx) => (
                 <div
                   key={member.email}
                   style={{ "--row-i": idx } as CSSProperties}
                   className="reveal-row flex flex-col items-center"
                 >
-                  <span className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.26em] text-starlight/90">
+                  <span className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.22em] text-starlight/85">
                     {member.role}
                   </span>
-                  <h3 className="font-cinema cinema-legible mt-1.5 text-2xl font-semibold tracking-[0.02em] text-white sm:text-3xl">
+                  <h3 className="font-cinema cinema-legible mt-1 text-xl font-semibold tracking-[-0.01em] text-white sm:text-[22px]">
                     {member.name}
                   </h3>
-                  <div className="font-mono-hud cinema-legible mt-1.5 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-starlight/95">
+                  <div className="font-mono-hud cinema-legible mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-xs text-starlight/95">
                     <a
                       href={`mailto:${member.email}`}
-                      className="inline-flex min-h-[44px] items-center transition hover:text-stellarlight"
+                      className="inline-flex min-h-[40px] items-center transition hover:text-stellarlight"
                     >
                       {member.email}
                     </a>
                     <span className="hidden text-starlight/45 sm:inline">·</span>
                     <a
                       href={`tel:${member.phone.replace(/\s/g, "")}`}
-                      className="inline-flex min-h-[44px] items-center transition hover:text-stellarlight"
+                      className="inline-flex min-h-[40px] items-center transition hover:text-stellarlight"
                     >
                       {member.phone}
                     </a>
@@ -77,13 +78,13 @@ export default function CommitteeSection() {
             </div>
 
             {(sponsorsWithLogos.length > 0 || textOnlyInstitutions.length > 0) && (
-              <div className="reveal-body local-text-scrim mx-auto mt-12 max-w-3xl border-t border-starlight/[0.2] pt-8 sm:mt-14 sm:pt-10">
-                <span className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.28em] text-starlight/90">
+              <div className="reveal-body local-text-scrim mx-auto mt-9 max-w-3xl border-t border-starlight/[0.2] pt-7">
+                <span className="font-mono-hud cinema-legible text-xs uppercase tracking-[0.26em] text-starlight/85">
                   Presented By
                 </span>
 
                 {sponsorsWithLogos.length > 0 && (
-                  <div className="mt-7 flex flex-wrap items-center justify-center gap-10">
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-10">
                     {sponsorsWithLogos.map((s) => (
                       <div key={s.name} className="flex flex-col items-center">
                         <img
@@ -93,7 +94,7 @@ export default function CommitteeSection() {
                           height={56}
                           loading="lazy"
                           decoding="async"
-                          className="h-12 w-auto object-contain"
+                          className="h-11 w-auto object-contain"
                         />
                         <span className="font-mono-hud cinema-legible mt-2 text-xs uppercase tracking-[0.16em] text-starlight/90">
                           {s.name}
@@ -104,13 +105,13 @@ export default function CommitteeSection() {
                 )}
 
                 {textOnlyInstitutions.length > 0 && (
-                  <div className="mt-5 flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-12">
+                  <div className="mt-4 flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-12">
                     {textOnlyInstitutions.map((inst) => (
                       <div key={inst.name} className="text-center">
-                        <p className="font-cinema cinema-legible text-lg font-medium text-white md:text-xl">
+                        <p className="font-cinema cinema-legible text-base font-medium text-white md:text-[17px]">
                           {inst.name}
                         </p>
-                        <span className="font-mono-hud cinema-legible mt-1 block text-xs uppercase tracking-[0.18em] text-starlight/85">
+                        <span className="font-mono-hud cinema-legible mt-1 block text-xs uppercase tracking-[0.16em] text-starlight/85">
                           {inst.tier}
                         </span>
                       </div>

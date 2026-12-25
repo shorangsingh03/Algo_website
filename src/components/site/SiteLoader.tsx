@@ -161,7 +161,8 @@ export default function SiteLoader({
   const percent = Math.round(progress * 100)
   const igniting = phase === "igniting"
   const crosshairScale = (0.06 + progress * 0.12).toFixed(3)
-  const crosshairOp = (0.25 + progress * 0.25).toFixed(3)
+  const crosshairOp = (0.22 + progress * 0.24).toFixed(3)
+  const arcLen = Math.round(progress * 905)
 
   return (
     <div
@@ -174,41 +175,81 @@ export default function SiteLoader({
 
       <div className="sl-meta">
         <div className="sl-row">
-          <span>VIT MUMBAI · 19.02°N</span>
-          <span>ALGORHYTHM · 2027</span>
+          <span>
+            VIT MUMBAI · <span className="sl-num">19.02°N</span>
+          </span>
+          <span>
+            TECHNICAL COUNCIL · <span className="sl-num">2027</span>
+          </span>
         </div>
         <div className="sl-row">
-          <span style={{ color: "rgba(243,239,230,0.9)" }}>
-            {ready ? "HORIZON ALIGNED" : `CALIBRATING ${String(percent).padStart(3, "0")}%`}
+          <span style={{ color: ready ? "rgba(232,179,90,0.88)" : "rgba(243,239,230,0.78)" }}>
+            {ready ? (
+              "HORIZON LOCKED"
+            ) : (
+              <>
+                CALIBRATING <span className="sl-num">{String(percent).padStart(3, "0")}%</span>
+              </>
+            )}
           </span>
-          <span>72.87°E · DEEP SPACE</span>
+          <span>
+            <span className="sl-num">72.87°E</span> · DEEP SPACE
+          </span>
         </div>
       </div>
 
       <div className="sl-stage">
+        <p className="sl-kicker">ALGORHYTHM · 2027</p>
+
         <div className="sl-ring-wrap">
+          <div aria-hidden="true" className="sl-aura" />
+
           <svg viewBox="0 0 360 360" aria-hidden="true" className="sl-svg-cw">
-            <circle cx="180" cy="180" r="168" fill="none" stroke="rgba(243,239,230,0.16)" strokeWidth="0.75" strokeDasharray="2 8" />
             <circle
               cx="180"
               cy="180"
-              r="142"
+              r="168"
               fill="none"
-              stroke="rgba(243,239,230,0.3)"
-              strokeWidth="0.85"
-              strokeDasharray={`${Math.round(progress * 892)} 892`}
+              stroke="rgba(243,239,230,0.12)"
+              strokeWidth="0.75"
+              strokeDasharray="1 9"
+            />
+            <circle
+              cx="180"
+              cy="180"
+              r="144"
+              fill="none"
+              stroke="rgba(243,239,230,0.09)"
+              strokeWidth="0.75"
+            />
+            <circle
+              cx="180"
+              cy="180"
+              r="144"
+              fill="none"
+              stroke="rgba(232,179,90,0.72)"
+              strokeWidth="1.15"
+              strokeDasharray={`${arcLen} 905`}
               strokeLinecap="round"
               transform="rotate(-90 180 180)"
             />
-            <line x1="180" y1="6" x2="180" y2="20" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
-            <line x1="180" y1="340" x2="180" y2="354" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
-            <line x1="6" y1="180" x2="20" y2="180" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
-            <line x1="340" y1="180" x2="354" y2="180" stroke="rgba(243,239,230,0.45)" strokeWidth="1" />
+            <line x1="180" y1="6" x2="180" y2="18" stroke="rgba(232,179,90,0.55)" strokeWidth="1" />
+            <line x1="180" y1="342" x2="180" y2="354" stroke="rgba(232,179,90,0.55)" strokeWidth="1" />
+            <line x1="6" y1="180" x2="18" y2="180" stroke="rgba(232,179,90,0.55)" strokeWidth="1" />
+            <line x1="342" y1="180" x2="354" y2="180" stroke="rgba(232,179,90,0.55)" strokeWidth="1" />
           </svg>
 
           <svg viewBox="0 0 260 260" aria-hidden="true" className="sl-svg-ccw">
-            <circle cx="130" cy="130" r="112" fill="none" stroke="rgba(var(--accent-rgb), 0.34)" strokeWidth="0.85" strokeDasharray="48 18 6 18" />
-            <circle cx="130" cy="18" r="2.5" fill="var(--accent)" />
+            <circle
+              cx="130"
+              cy="130"
+              r="112"
+              fill="none"
+              stroke="rgba(232,179,90,0.26)"
+              strokeWidth="0.8"
+              strokeDasharray="56 22 4 22"
+            />
+            <circle cx="130" cy="18" r="2.2" fill="#E8B35A" />
           </svg>
 
           <div aria-hidden="true" className="sl-fx">
@@ -252,8 +293,8 @@ export default function SiteLoader({
           <p className="sl-sub">
             {ready
               ? isTouchOrMobile
-                ? "TAP TO ENTER · SOUND ON"
-                : "Select the singularity or press Enter · Sound on"
+                ? "Tap to enter · Sound on"
+                : "Enter experience · Sound on"
               : "Aligning optical frames"}
           </p>
 
@@ -268,7 +309,7 @@ export default function SiteLoader({
               onClick={() => triggerReveal(false)}
               className={`sl-silent${ready ? " is-ready" : ""}`}
             >
-              Continue silently
+              Enter muted
             </button>
           </div>
         </div>

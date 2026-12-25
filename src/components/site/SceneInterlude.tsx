@@ -19,29 +19,29 @@ function resolveZoneClasses(zone: SafeZone, isDesktop: boolean): string {
     switch (zone) {
       case "top":
       case "top-left":
-        return "items-start justify-center pt-[calc(var(--nav-clear-top)+6svh)] text-center"
+        return "items-start justify-center pt-[calc(var(--nav-clear-top)+5svh)] text-center"
       case "bottom":
       case "bottom-left":
-        return "items-end justify-center pb-[calc(16svh+env(safe-area-inset-bottom,0px))] text-center"
+        return "items-end justify-center pb-[calc(15svh+env(safe-area-inset-bottom,0px))] text-center"
       default:
         return "items-center justify-center pt-[var(--nav-clear-top)] text-center"
     }
   }
   switch (zone) {
     case "top-left":
-      return "md:items-start md:justify-start md:px-16 md:pt-[calc(var(--nav-clear-top)+8svh)] md:pb-0 md:text-left"
+      return "md:items-start md:justify-start md:px-16 md:pt-[calc(var(--nav-clear-top)+6svh)] md:pb-12 md:text-left"
     case "top":
-      return "md:items-start md:justify-center md:pt-[calc(var(--nav-clear-top)+6svh)] md:pb-0 md:text-center"
+      return "md:items-start md:justify-center md:pt-[calc(var(--nav-clear-top)+5svh)] md:pb-12 md:text-center"
     case "bottom":
-      return "md:items-end md:justify-center md:pt-[var(--nav-clear-top)] md:pb-[14svh] md:text-center"
+      return "md:items-end md:justify-center md:pt-[var(--nav-clear-top)] md:pb-[12svh] md:text-center"
     case "bottom-left":
-      return "md:items-end md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-[14svh] md:text-left"
+      return "md:items-end md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-[12svh] md:text-left"
     case "left":
-      return "md:items-center md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-0 md:text-left"
+      return "md:items-center md:justify-start md:px-16 md:pt-[var(--nav-clear-top)] md:pb-12 md:text-left"
     case "right":
-      return "md:items-center md:justify-end md:px-16 md:pt-[var(--nav-clear-top)] md:pb-0 md:text-right"
+      return "md:items-center md:justify-end md:px-16 md:pt-[var(--nav-clear-top)] md:pb-12 md:text-right"
     default:
-      return "md:items-center md:justify-center md:pt-[var(--nav-clear-top)] md:pb-0 md:text-center"
+      return "md:items-center md:justify-center md:pt-[var(--nav-clear-top)] md:pb-12 md:text-center"
   }
 }
 
@@ -70,6 +70,7 @@ function InterludeTextLayer({
     groupId: beatId ?? `interlude_${frameStart}_${frameEnd}`,
     zone: deskZone,
     mobileZone: mobZone,
+    minScrim: 0.44,
     parallax: true,
   })
 
@@ -88,11 +89,11 @@ function InterludeTextLayer({
       <div className="motion-drift">
         <div className={`local-text-scrim flex flex-col px-6 py-5 ${alignItems}`}>
           {numeral && (
-            <span className="reveal-body font-mono-hud mb-4 text-[11px] uppercase tracking-[0.32em] text-stellar md:mb-5 md:text-xs">
+            <span className="reveal-body font-mono-hud mb-3 text-[11px] uppercase tracking-[0.26em] text-stellar">
               {numeral}
             </span>
           )}
-          <div className="reveal-blur font-cinema cinema-legible text-[clamp(1.4rem,6.4vw,3.1rem)] font-extralight leading-[1.28] tracking-[-0.015em] text-starlight">
+          <div className="reveal-blur font-cinema cinema-legible text-[clamp(1.35rem,3.4vw,2.4rem)] font-normal leading-[1.24] tracking-[-0.025em] text-starlight">
             {statement}
           </div>
         </div>
@@ -106,7 +107,7 @@ export default function SceneInterlude({
   beatId,
   frameStart,
   frameEnd,
-  runwayHeight = "185svh",
+  runwayHeight = "120svh",
   numeral,
   statement,
   mobilePosition,
