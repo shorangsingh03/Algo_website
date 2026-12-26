@@ -1,0 +1,170 @@
+{
+  "_readme": "EXACT-TRIM 7-Chapter = 7-Scene Robo Wars Edit (~22.2s @ 20fps = ~445 frames). Uses filtergraph trim=start BEFORE setpts so zero timestamp drift or slowFactor shift can ever happen.",
+  "slug": "robo-wars",
+  "version": "v2",
+  "outputBase": "/portals/robo-wars",
+  "fps": 20,
+  "heroIntroSeconds": 3.0,
+  "palette": {
+    "filmBlack": "#050505",
+    "boneWhite": "#F3EFE6",
+    "gold": "#E8B35A",
+    "emberOrange": "#EA6A2B"
+  },
+  "sharedGrade": {
+    "description": "Shared ALGORHYTHM Obsidian-and-Gold grade \u2014 consistent blacks, warm highlights, sharp steel.",
+    "ffmpegFilter": "colorlevels=rimin=0.04:gimin=0.04:bimin=0.04,curves=all='0/0 0.25/0.21 0.5/0.5 0.75/0.8 1/1',eq=saturation=1.06,unsharp=5:5:0.35:3:3:0.0"
+  },
+  "exports": {
+    "desktop": {
+      "width": 1280,
+      "height": 720,
+      "quality": 68
+    },
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "quality": 68
+    },
+    "lite": {
+      "width": 540,
+      "height": 960,
+      "quality": 66
+    }
+  },
+  "chapters": [
+    {
+      "id": "overview",
+      "number": "01",
+      "name": "Overview",
+      "sourceClip": "01_ac6_opening.mp4",
+      "in": "00:01:30.2",
+      "out": "00:01:33.6",
+      "slowFactor": 1.25,
+      "zoom": 1.04,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.52,
+        "portrait": 0.52,
+        "lite": 0.52
+      },
+      "gradeTweak": "eq=brightness=0.05:contrast=1.06:saturation=0.98",
+      "shotListComment": "Ch 01 Overview: Armored combat mech entering in style through steel hangar (starts after FROM SOFTWARE, stops cleanly before blast)."
+    },
+    {
+      "id": "the-arena",
+      "number": "02",
+      "name": "The Arena",
+      "sourceClip": "03_real_steel.mp4",
+      "in": "00:01:59.2",
+      "out": "00:02:01.4",
+      "slowFactor": 1.45,
+      "zoom": 1.06,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "gradeTweak": "eq=brightness=0.01:contrast=1.08:saturation=0.72,colorbalance=rs=0.06:gs=0.02:bs=-0.05",
+      "shotListComment": "Ch 02 The Arena: Top-down aerial shot of two combat bots facing off inside the sealed arena ring."
+    },
+    {
+      "id": "build-specs",
+      "number": "03",
+      "name": "Build Specs",
+      "sourceClip": "01_ac6_opening.mp4",
+      "in": "00:02:06.2",
+      "out": "00:02:09.4",
+      "slowFactor": 1.15,
+      "zoom": 1.0,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.58,
+        "portrait": 0.52,
+        "lite": 0.52
+      },
+      "gradeTweak": "eq=brightness=0.05:contrast=1.06:saturation=0.94",
+      "shotListComment": "Ch 03 Build Specs: Dark carbon-steel armor plates and hydraulic chassis close-up."
+    },
+    {
+      "id": "match-rules",
+      "number": "04",
+      "name": "Match Rules",
+      "sourceClip": "01_ac6_opening.mp4",
+      "in": "00:01:38.4",
+      "out": "00:01:40.6",
+      "slowFactor": 1.45,
+      "zoom": 1.0,
+      "xfade": "smoothleft",
+      "xfadeDuration": 0.3,
+      "focusX": {
+        "desktop": 0.46,
+        "portrait": 0.48,
+        "lite": 0.48
+      },
+      "gradeTweak": "eq=brightness=0.03:contrast=1.08:saturation=0.98",
+      "shotListComment": "Ch 04 Match Rules: High-speed armored mech drifting across dark steel floor spraying hot orange-gold sparks."
+    },
+    {
+      "id": "combat-impact",
+      "number": "05",
+      "name": "Combat Impact",
+      "sourceClip": "02_rotb_action.mp4",
+      "in": "00:06:07.0",
+      "out": "00:06:09.4",
+      "slowFactor": 1.35,
+      "zoom": 1.0,
+      "xfade": "dissolve",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "gradeTweak": "eq=brightness=0.01:contrast=1.06:saturation=0.82",
+      "shotListComment": "Ch 05 Combat Impact: Direct metal-on-metal robot weapon clash erupting in golden sparks."
+    },
+    {
+      "id": "judging-safety",
+      "number": "06",
+      "name": "Judging & Safety",
+      "sourceClip": "01_ac6_opening.mp4",
+      "in": "00:01:44.8",
+      "out": "00:01:47.2",
+      "slowFactor": 1.35,
+      "zoom": 1.02,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.55,
+        "portrait": 0.52,
+        "lite": 0.52
+      },
+      "gradeTweak": "eq=brightness=0.04:contrast=1.06:saturation=0.92",
+      "shotListComment": "Ch 06 Judging & Safety: Dark, evenly lit armored combat mech weapons torso."
+    },
+    {
+      "id": "schedule-entry",
+      "number": "07",
+      "name": "Schedule & Entry",
+      "sourceClip": "01_ac6_opening.mp4",
+      "in": "00:02:16.8",
+      "out": "00:02:19.6",
+      "slowFactor": 1.25,
+      "zoom": 1.0,
+      "xfade": "none",
+      "xfadeDuration": 0,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "gradeTweak": "eq=brightness=0.06:contrast=1.05:saturation=0.94",
+      "shotListComment": "Ch 07 Schedule & Entry: Rim-lit armored combat mech finale."
+    }
+  ]
+}

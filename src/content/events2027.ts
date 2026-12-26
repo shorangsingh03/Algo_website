@@ -1,6 +1,6 @@
-// OFFICIAL 5-EVENT LINEUP — ALGORHYTHM 2027 (VIT MUMBAI)
+// OFFICIAL 6-EVENT LINEUP — ALGORHYTHM 2027 (VIT MUMBAI)
 // Replace `poster` / `posterSmall` paths once final event posters are ready.
-// `portalPath` prepares each event for Step 3's dedicated cinematic portal pages.
+// `portalPath` prepares every event for Step 3's dedicated cinematic portal routes.
 
 import type { FactionId } from "@/content/algorhythm"
 
@@ -24,7 +24,7 @@ export interface OfficialEvent {
   venue: string
   formUrl: string
   rulebookUrl?: string
-  /** Balanced 5-star Constellation Map coordinates (percentage 0..100) */
+  /** Balanced 6-star Constellation Map coordinates (percentage 0..100) */
   starX: number
   starY: number
 }
@@ -51,8 +51,8 @@ export const OFFICIAL_EVENTS: OfficialEvent[] = [
     slot: "TBA",
     venue: "TBA",
     formUrl: "#contact",
-    starX: 16,
-    starY: 64,
+    starX: 14,
+    starY: 66,
   },
   {
     id: "2",
@@ -75,7 +75,7 @@ export const OFFICIAL_EVENTS: OfficialEvent[] = [
     slot: "TBA",
     venue: "TBA",
     formUrl: "#contact",
-    starX: 35,
+    starX: 29,
     starY: 32,
   },
   {
@@ -99,7 +99,7 @@ export const OFFICIAL_EVENTS: OfficialEvent[] = [
     slot: "TBA",
     venue: "TBA",
     formUrl: "#contact",
-    starX: 52,
+    starX: 44,
     starY: 68,
   },
   {
@@ -111,20 +111,20 @@ export const OFFICIAL_EVENTS: OfficialEvent[] = [
     faction: "empire",
     poster: "/posters/2027/robo-wars.svg",
     posterSmall: "/posters/2027/robo-wars.svg",
-    posterAlt: "Robo Wars — ALGORHYTHM 2027 flagship combat robotics arena poster placeholder",
-    hook: "Heavy steel, kinetic weapons, and sparks inside the cage.",
+    posterAlt: "Robo Wars — ALGORHYTHM 2027 flagship combat robotics arena poster",
+    hook: "Power · Combat · Domination. Active weapons only inside the sealed cage.",
     summary:
-      "The flagship combat robotics showdown of ALGORHYTHM 2027. Pit custom armored machines with spinners, lifters, and wedges against each other until only one survives.",
+      "The flagship 15 kg electric combat robotics arena (500×500×500 mm, 48 V DC max, mandatory kill switch & failsafe). ₹2,00,000 prize pool across single-elimination 3-minute bouts on Ground 02.",
     signatureMoment:
-      "Full-speed weapon-on-weapon impact lighting up the polycarbonate arena cage.",
-    format: "Armored Cage Knockout",
-    teamSize: "2 – 5 Members",
-    fee: "TBA",
-    slot: "TBA",
-    venue: "TBA",
+      "3, 2, 1, Lift-off! Full-speed active-weapon impact lighting up the sealed combat cage.",
+    format: "15 kg Single-Elimination Knockout",
+    teamSize: "Up to 4 Members",
+    fee: "₹2,500",
+    slot: "8:00 AM – 8:00 PM",
+    venue: "Ground 02",
     formUrl: "#contact",
-    starX: 70,
-    starY: 30,
+    starX: 59,
+    starY: 28,
   },
   {
     id: "5",
@@ -147,7 +147,31 @@ export const OFFICIAL_EVENTS: OfficialEvent[] = [
     slot: "TBA",
     venue: "TBA",
     formUrl: "#contact",
-    starX: 86,
-    starY: 58,
+    starX: 74,
+    starY: 64,
+  },
+  {
+    id: "6",
+    slug: "robo-race",
+    code: "RR-06",
+    portalPath: "/events/robo-race",
+    name: "Robo Race",
+    faction: "neutral",
+    poster: "/posters/2027/robo-race.svg",
+    posterSmall: "/posters/2027/robo-race.svg",
+    posterAlt: "Robo Race — ALGORHYTHM 2027 all-terrain obstacle racing arena poster placeholder",
+    hook: "Ramps, sand traps, tight chicanes, and raw chassis control.",
+    summary:
+      "Drive custom-built manual bots through a punishing multi-surface obstacle circuit featuring inclines, switches, bridges, and speed straights against the stopwatch.",
+    signatureMoment:
+      "Clearing the steep ramp jump at full speed without losing traction into the hairpin.",
+    format: "Timed Obstacle Circuit",
+    teamSize: "1 – 4 Members",
+    fee: "TBA",
+    slot: "TBA",
+    venue: "TBA",
+    formUrl: "#contact",
+    starX: 88,
+    starY: 36,
   },
 ]

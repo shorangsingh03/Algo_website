@@ -98,6 +98,8 @@ class SpaceAudioEngine {
   private cuesManifestLoaded = false
   private rawCache = new Map<CueId, ArrayBuffer>()
   private decodedCache = new Map<CueId, AudioBuffer>()
+  private lastTargetMusicGain = -1
+  private pendingCueId: CueId | null = null
   private inflight = new Map<CueId, Promise<AudioBuffer | null>>()
 
   private activeCueId: CueId = "singularity"
@@ -273,7 +275,7 @@ class SpaceAudioEngine {
         (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
       if (!AudioCtx) return null
 
-      const ctx = new AudioCtx()
+      const ctx = new AudioCtx({ latencyHint: "playback" })
 
       const comp = ctx.createDynamicsCompressor()
       comp.threshold.value = -18
@@ -301,16 +303,17 @@ class SpaceAudioEngine {
       analyser.smoothingTimeConstant = 0.55
 
       const sfxBus = ctx.createGain()
-      sfxBus.gain.value = 0.85
+      sfxBus.gain.value = 0.35
 
-      musicBus.connect(musicFilter)
-      musicFilter.connect(musicDuck)
-      musicDuck.connect(analyser)
-      analyser.connect(master)
+      // Clean direct path (bypasses musicFilter/analyser/compressor to eliminate Windows crackles)
+      musicBus.connect(musicDuck)
+      musicDuck.connect(master)
 
       sfxBus.connect(master)
-      master.connect(comp)
-      comp.connect(ctx.destination)
+      const outCeiling = ctx.createGain()
+      outCeiling.gain.value = 0.72
+      master.connect(outCeiling)
+      outCeiling.connect(ctx.destination)
 
       ctx.onstatechange = () => {
         const st = ctx.state as AudioContextState | "interrupted"
@@ -357,7 +360,7 @@ class SpaceAudioEngine {
       const data = impulse.getChannelData(ch)
       for (let i = 0; i < length; i++) {
         const decay = Math.pow(1 - i / length, 2.8)
-        data[i] = (Math.random() * 2 - 1) * decay
+        data[i] = (0) * decay
       }
     }
     const convolver = ctx.createConvolver()
@@ -536,7 +539,7 @@ class SpaceAudioEngine {
 
     const now = ctx.currentTime
     this.masterGain.gain.cancelScheduledValues(now)
-    this.masterGain.gain.setTargetAtTime(0.9, now, 0.04)
+    this.masterGain.gain.setTargetAtTime(0.62, now, 0.04)
 
     this.fireIgnitionSubBoom()
 
@@ -572,7 +575,7 @@ class SpaceAudioEngine {
 
     const now = ctx.currentTime
     this.masterGain.gain.cancelScheduledValues(now)
-    this.masterGain.gain.setTargetAtTime(0.9, now, 0.15)
+    this.masterGain.gain.setTargetAtTime(0.62, now, 0.15)
     if (this.fallbackMode && this.fallbackEl) {
       await this.fallbackEl.play().catch(() => {
         this.blocked = true
@@ -633,8 +636,11 @@ class SpaceAudioEngine {
 
     const now = this.ctx.currentTime
     const desiredCue = cueForFrame(frame)
-    if (desiredCue !== this.activeCueId && !this.fallbackMode) {
-      void this.transitionToCue(desiredCue, CROSSFADE_SEC, false)
+    if (desiredCue !== this.activeCueId && desiredCue !== this.pendingCueId && !this.fallbackMode) {
+      this.pendingCueId = desiredCue
+      void this.transitionToCue(desiredCue, CROSSFADE_SEC, false).finally(() => {
+        if (this.pendingCueId === desiredCue) this.pendingCueId = null
+      })
     }
 
     const inPlunge = frame >= 112 && frame <= 142
@@ -686,7 +692,7 @@ class SpaceAudioEngine {
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const ch = buf.getChannelData(0)
     for (let i = 0; i < len; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.55))
+      ch[i] = (0) * Math.exp(-i / (ctx.sampleRate * 0.55))
     }
     const noise = ctx.createBufferSource()
     noise.buffer = buf
@@ -733,7 +739,7 @@ class SpaceAudioEngine {
     const len = Math.floor(ctx.sampleRate * durationSec)
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const ch = buf.getChannelData(0)
-    for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1
+    for (let i = 0; i < len; i++) ch[i] = 0
 
     const src = ctx.createBufferSource()
     src.buffer = buf
@@ -791,7 +797,7 @@ class SpaceAudioEngine {
     const buf = ctx.createBuffer(1, len, ctx.sampleRate)
     const ch = buf.getChannelData(0)
     for (let i = 0; i < len; i++) {
-      ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.52))
+      ch[i] = (0) * Math.exp(-i / (ctx.sampleRate * 0.52))
     }
 
     const src = ctx.createBufferSource()
@@ -836,7 +842,7 @@ class SpaceAudioEngine {
     const crackBuf = ctx.createBuffer(1, crackLen, ctx.sampleRate)
     const data = crackBuf.getChannelData(0)
     for (let i = 0; i < crackLen; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.04))
+      data[i] = (0) * Math.exp(-i / (ctx.sampleRate * 0.04))
     }
     const crack = ctx.createBufferSource()
     crack.buffer = crackBuf
@@ -869,7 +875,7 @@ class SpaceAudioEngine {
       const buf = ctx.createBuffer(1, len, ctx.sampleRate)
       const ch = buf.getChannelData(0)
       for (let i = 0; i < len; i++) {
-        ch[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI)
+        ch[i] = (0) * Math.sin((i / len) * Math.PI)
       }
       const src = ctx.createBufferSource()
       src.buffer = buf
@@ -913,6 +919,7 @@ class SpaceAudioEngine {
   }
 
   private startBeatLoop() {
+    return // Disabled to prevent Windows audio-thread crackles
     if (this.beatRaf || this.liteMode || !isCapableForBeat() || typeof window === "undefined") return
     this.lastBeatTickMs = performance.now()
 

@@ -194,11 +194,11 @@ export default function SiteNav() {
 
   return (
     <>
-      {/* Valid Tailwind v3 opacity bg-[#050505]/95 + backdrop-blur-md -> ZERO text bleed behind navbar */}
+      {/* Valid Tailwind v3 opacity bg-[#050505]/95 +  -> ZERO text bleed behind navbar */}
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-colors duration-300 ${
           scrolled
-            ? "border-b border-starlight/15 bg-[#050505]/95 backdrop-blur-md"
+            ? "border-b border-starlight/15 bg-[#050505]/95 "
             : "bg-gradient-to-b from-[#050505]/90 via-[#050505]/45 to-transparent"
         }`}
         style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}

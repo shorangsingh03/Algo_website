@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" width="800" height="1000">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="39%" r="52%">
+      <stop offset="0%" stop-color="#E8B35A" stop-opacity="0.22" />
+      <stop offset="48%" stop-color="#E8B35A" stop-opacity="0.06" />
+      <stop offset="100%" stop-color="#050505" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="goldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#E8B35A" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#F3EFE6" stop-opacity="0.1" />
+    </linearGradient>
+  </defs>
+
+  <rect width="800" height="1000" fill="#050505" />
+  <rect width="800" height="1000" fill="url(#bgGlow)" />
+
+  <rect x="34" y="34" width="732" height="932" fill="none" stroke="#F3EFE6" stroke-opacity="0.16" stroke-width="1" />
+  <line x1="34" y1="110" x2="766" y2="110" stroke="#F3EFE6" stroke-opacity="0.12" stroke-width="1" />
+  <line x1="34" y1="888" x2="766" y2="888" stroke="#F3EFE6" stroke-opacity="0.12" stroke-width="1" />
+
+  <text x="74" y="80" fill="#F3EFE6" fill-opacity="0.72" font-family="Inter, Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="4">ALGORHYTHM · 2027</text>
+  <text x="726" y="80" text-anchor="end" fill="#E8B35A" font-family="JetBrains Mono, Courier New, monospace" font-size="19" font-weight="600" letter-spacing="2">06</text>
+
+  <!-- Center Geometric Obstacle Track Schematic -->
+  <g transform="translate(400, 385)">
+    <circle r="208" fill="none" stroke="#F3EFE6" stroke-opacity="0.1" stroke-width="1" stroke-dasharray="3 10" />
+    <circle r="166" fill="none" stroke="#E8B35A" stroke-opacity="0.26" stroke-width="1" />
+    <path d="M -146 62 L -62 62 L -20 -66 L 56 -66 L 94 42 L 148 -36" fill="none" stroke="#E8B35A" stroke-opacity="0.24" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" />
+    <path d="M -146 62 L -62 62 L -20 -66 L 56 -66 L 94 42 L 148 -36" fill="none" stroke="#F3EFE6" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+    <polygon points="148,-36 126,-28 136,-10" fill="#E8B35A" />
+    <circle cx="-146" cy="62" r="6" fill="#E8B35A" />
+    <circle cx="-20" cy="-66" r="5" fill="#F3EFE6" />
+    <circle cx="94" cy="42" r="5" fill="#F3EFE6" />
+  </g>
+
+  <text x="76" y="646" fill="#E8B35A" font-family="Inter, Arial, Helvetica, sans-serif" font-size="15" font-weight="600" letter-spacing="3.5">NEUTRAL · ALL-TERRAIN SPEED</text>
+  <rect x="76" y="666" width="124" height="1.5" fill="url(#goldLine)" />
+  <text x="76" y="728" fill="#F3EFE6" font-family="Space Grotesk, Arial, Helvetica, sans-serif" font-size="62" font-weight="700" letter-spacing="2">ROBO</text>
+  <text x="76" y="798" fill="#FFFFFF" font-family="Space Grotesk, Arial, Helvetica, sans-serif" font-size="62" font-weight="700" letter-spacing="2">RACE</text>
+  <text x="76" y="844" fill="#F3EFE6" fill-opacity="0.72" font-family="Inter, Arial, Helvetica, sans-serif" font-size="20" font-weight="400">Ramps, terrain hazards, and pure throttle control</text>
+
+  <text x="74" y="936" fill="#F3EFE6" fill-opacity="0.52" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="500" letter-spacing="3">OFFICIAL POSTER DROPPING SOON</text>
+  <text x="726" y="936" text-anchor="end" fill="#E8B35A" fill-opacity="0.82" font-family="Inter, Arial, Helvetica, sans-serif" font-size="14" font-weight="600" letter-spacing="3">VIT MUMBAI</text>
+</svg>

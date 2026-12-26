@@ -104,7 +104,7 @@ export default function SiteExperience({
           numeral="IV"
           statement={
             <>
-              Five arenas wait beyond the <strong className="font-bold text-white">glass</strong>.
+              Six arenas wait beyond the <strong className="font-bold text-white">glass</strong>.
             </>
           }
         />

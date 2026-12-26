@@ -13,7 +13,9 @@ import {
   X,
 } from "lucide-react"
 import { FACTION_META, type FestivalEvent } from "@/content/algorhythm"
-import { OFFICIAL_EVENTS } from "@/content/events2027"
+import { OFFICIAL_EVENTS, type OfficialEvent } from "@/content/events2027"
+import { getPortalConfig } from "@/config/portals"
+import { navigateTo } from "@/lib/router"
 import { RUNWAY_HEIGHTS } from "@/config/beats"
 import { useFilmReady } from "@/lib/useFilmReady"
 import { spaceAudio } from "@/lib/audio"
@@ -204,10 +206,10 @@ export default function EventsSection() {
   }, [dossier])
 
   // Tuned 5-poster curved cylinder geometry: wider 32° step gives all 5 arenas commanding breathing room
-  const posterH = Math.max(280, Math.min(stageBox.h * 0.92, 460))
+  const posterH = Math.max(240, Math.min(stageBox.h * 0.9, 390))
   const posterW = Math.min(posterH * 0.8, stageBox.w * 0.34)
   const radius = Math.max(stageBox.w * 0.42, posterW * 1.95)
-  const stepDeg = 32
+  const stepDeg = 28
 
   const signedOffset = (idx: number) => {
     let diff = idx - activeIdx
@@ -233,7 +235,7 @@ export default function EventsSection() {
       className="cv-section relative min-h-[100dvh] overflow-x-clip md:min-h-[var(--runway-h)]"
       style={{ ["--runway-h" as string]: RUNWAY_HEIGHTS.poster_arc }}
     >
-      <div className="mobile-poster-section section-nav-safe flex min-h-[100dvh] w-full flex-col justify-start px-5 pb-12 sm:px-10 md:sticky md:top-0 md:justify-center lg:px-14">
+      <div className="mobile-poster-section section-nav-safe flex min-h-[100dvh] w-full flex-col justify-start px-5 pb-8 sm:px-10 md:sticky md:top-0 md:justify-center lg:px-14">
         <div
           ref={filmReadyRef}
           className="relative z-10 mx-auto flex w-full min-w-0 max-w-[1400px] flex-col will-change-[transform,opacity]"
@@ -242,7 +244,7 @@ export default function EventsSection() {
           <div className="local-text-scrim flex flex-wrap items-end justify-between gap-2 border-b border-starlight/15 pb-3 md:gap-3">
             <div>
               <span className="font-mono-hud text-[11px] uppercase tracking-[0.22em] text-stellar md:text-xs">
-                IV · Observation Deck · 05 Official Arenas
+                IV · Observation Deck · 06 Official Arenas
               </span>
               <h2 className="mobile-headline font-cinema cinema-legible mt-1 text-2xl font-normal tracking-[-0.02em] text-starlight/90 md:text-[26px] md:leading-[1.15]">
                 The <strong className="font-bold text-white">Poster</strong> Arc.
@@ -383,11 +385,15 @@ export default function EventsSection() {
                         type="button"
                         onClick={() => {
                           spaceAudio.onUi("tick")
-                          setDossier(active)
+                          const off = active as unknown as OfficialEvent
+                          if (getPortalConfig(off.slug)) navigateTo(off.portalPath)
+                          else setDossier(active)
                         }}
                         className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#050505] transition active:scale-[0.98]"
                       >
-                        <span>Arena Info</span>
+                        <span>
+                          {getPortalConfig((active as unknown as OfficialEvent).slug) ? "Enter Arena" : "Arena Info"}
+                        </span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </button>
                     )}
@@ -401,7 +407,7 @@ export default function EventsSection() {
                   ref={stageRef}
                   role="region"
                   aria-roledescription="carousel"
-                  aria-label="ALGORHYTHM 2027 5-Event Poster Arc"
+                  aria-label="ALGORHYTHM 2027 6-Event Poster Arc"
                   onPointerDown={(e) => {
                     setHasInteracted(true)
                     dragStartRef.current = { x: e.clientX, moved: false }
@@ -423,7 +429,7 @@ export default function EventsSection() {
                     dragStartRef.current = null
                   }}
                   style={{ perspective: "1450px", touchAction: "pan-y" }}
-                  className="relative flex h-[min(50vh,460px)] min-h-[290px] w-full select-none items-center justify-center overflow-hidden"
+                  className="relative flex h-[min(45vh,400px)] min-h-[250px] w-full select-none items-center justify-center overflow-hidden"
                 >
                   {events.map((ev, idx) => {
                     const offset = signedOffset(idx)
@@ -483,7 +489,7 @@ export default function EventsSection() {
                 </div>
 
                 {/* Caption & Controls */}
-                <div className="local-text-scrim mt-4 flex w-full flex-col items-center justify-between gap-4 border-t border-starlight/20 pt-4 sm:flex-row">
+                <div className="local-text-scrim mt-3 flex w-full flex-col items-center justify-between gap-3 border-t border-starlight/20 pt-3 sm:flex-row">
                   <div className="text-center sm:text-left">
                     <div className="font-mono-hud cinema-legible flex items-center justify-center gap-3 text-xs uppercase tracking-[0.2em] sm:justify-start">
                       <span className="font-tabular font-medium text-white">
@@ -520,18 +526,35 @@ export default function EventsSection() {
                       </button>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setHasInteracted(true)
-                        spaceAudio.onUi("tick")
-                        setDossier(active)
-                      }}
-                      className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/50 bg-[#050505]/80 px-5 text-xs uppercase tracking-[0.18em] text-white transition hover:border-stellar hover:text-stellarlight"
-                    >
-                      <span>Open Dossier</span>
-                      <ArrowUpRight className="h-4 w-4 text-stellar" />
-                    </button>
+                    <div className="flex flex-wrap items-center gap-3">
+                      {getPortalConfig((active as unknown as OfficialEvent).slug) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setHasInteracted(true)
+                            spaceAudio.onUi("tick")
+                            navigateTo((active as unknown as OfficialEvent).portalPath)
+                          }}
+                          className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#050505] transition hover:bg-stellarlight"
+                        >
+                          <span>Enter Arena</span>
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHasInteracted(true)
+                          spaceAudio.onUi("tick")
+                          setDossier(active)
+                        }}
+                        className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 border border-starlight/50 bg-[#050505]/80 px-5 text-[11px] uppercase tracking-[0.18em] text-white transition hover:border-stellar hover:text-stellarlight"
+                      >
+                        <span>Open Dossier</span>
+                        <ArrowUpRight className="h-3.5 w-3.5 text-stellar" />
+                      </button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -541,7 +564,7 @@ export default function EventsSection() {
               <Suspense
                 fallback={
                   <div className="flex aspect-[16/9] w-full items-center justify-center border-y border-starlight/15 font-mono-hud text-xs uppercase tracking-[0.2em] text-starlight/70">
-                    Mapping 5-star coordinates...
+                    Mapping 6-star coordinates...
                   </div>
                 }
               >
@@ -735,20 +758,34 @@ export default function EventsSection() {
                 className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-starlight/15 bg-[#050505] px-5 py-3.5 sm:px-8 sm:py-4"
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 1rem))" }}
               >
-                {isExternalUrl(dossier.formUrl) ? (
+                {getPortalConfig((dossier as unknown as OfficialEvent).slug) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      spaceAudio.onUi("tick")
+                      const dest = (dossier as unknown as OfficialEvent).portalPath
+                      setDossier(null)
+                      navigateTo(dest)
+                    }}
+                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#050505] transition hover:bg-stellarlight"
+                  >
+                    <span>Enter Arena Portal</span>
+                    <ArrowUpRight className="h-4 w-4" />
+                  </button>
+                ) : isExternalUrl(dossier.formUrl) ? (
                   <a
                     href={dossier.formUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => spaceAudio.onUi("tick")}
-                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-xs font-semibold uppercase tracking-[0.16em] text-[#050505] transition hover:bg-stellarlight"
+                    className="font-mono-hud inline-flex min-h-[44px] items-center gap-2 bg-[#F3EFE6] px-5 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#050505] transition hover:bg-stellarlight"
                   >
                     <span>Register Now</span>
                     <ArrowUpRight className="h-4 w-4" />
                   </a>
                 ) : (
-                  <span className="font-mono-hud inline-flex min-h-[44px] items-center border border-stellar/45 px-4 text-xs uppercase tracking-[0.16em] text-stellar">
-                    Registration opening soon
+                  <span className="font-mono-hud inline-flex min-h-[44px] items-center border border-stellar/45 px-4 text-[11px] uppercase tracking-[0.16em] text-stellar">
+                    Portal &amp; Registration Opening Soon
                   </span>
                 )}
 

@@ -1,0 +1,42 @@
+{
+    "chapterRanges":  {
+                          "the-arena":  {
+                                            "startFrame":  83,
+                                            "endFrame":  138
+                                        },
+                          "overview":  {
+                                           "startFrame":  0,
+                                           "endFrame":  82
+                                       },
+                          "combat-impact":  {
+                                                "startFrame":  263,
+                                                "endFrame":  320
+                                            },
+                          "schedule-entry":  {
+                                                 "startFrame":  379,
+                                                 "endFrame":  444
+                                             },
+                          "build-specs":  {
+                                              "startFrame":  139,
+                                              "endFrame":  205
+                                          },
+                          "judging-safety":  {
+                                                 "startFrame":  321,
+                                                 "endFrame":  378
+                                             },
+                          "match-rules":  {
+                                              "startFrame":  206,
+                                              "endFrame":  262
+                                          }
+                      },
+    "slug":  "robo-wars",
+    "sharedGrade":  "colorlevels=rimin=0.04:gimin=0.04:bimin=0.04,curves=all=\u00270/0 0.25/0.21 0.5/0.5 0.75/0.8 1/1\u0027,eq=saturation=1.06,unsharp=5:5:0.35:3:3:0.0",
+    "version":  "v2",
+    "heroIntroEndFrame":  60,
+    "fps":  20,
+    "litePath":  "/portals/robo-wars/v2/lite/frame_",
+    "generatedAt":  "2026-12-26T19:14:59.0939427+05:30",
+    "frameCount":  445,
+    "portraitPath":  "/portals/robo-wars/v2/portrait/frame_",
+    "desktopPath":  "/portals/robo-wars/v2/desktop/frame_"
+}

@@ -47,7 +47,7 @@ export default function FactionsSection() {
       className="cv-section mobile-section-safe relative min-h-[100svh] px-5 pb-20 pt-[var(--nav-clear-top)] sm:px-10 md:min-h-[var(--runway-h)] md:p-0"
       style={{ ["--runway-h" as string]: RUNWAY_HEIGHTS.factions }}
     >
-      <div className="section-nav-safe flex min-h-[100svh] w-full items-center md:sticky md:top-0 md:px-10 md:pb-12 lg:px-16">
+      <div className="section-nav-safe flex min-h-[100svh] w-full items-center md:sticky md:top-0 md:px-10 md:pb-6 lg:px-16">
         <div
           ref={filmReadyRef}
           className="relative z-10 mx-auto w-full min-w-0 max-w-[1360px] will-change-[transform,opacity]"
@@ -80,7 +80,7 @@ export default function FactionsSection() {
               </p>
             </div>
 
-            <div className="local-text-scrim mt-7 grid grid-cols-1 gap-6 border-y border-starlight/[0.2] py-6 md:mt-8 md:grid-cols-3 md:gap-8">
+            <div className="local-text-scrim mt-5 grid grid-cols-1 gap-5 border-y border-starlight/[0.2] py-4 md:mt-5 md:grid-cols-3 md:gap-7">
               {ORDER.map((id, idx) => {
                 const item = FACTION_META[id]
                 const active = faction === id
@@ -142,7 +142,7 @@ export default function FactionsSection() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={{ duration: scaledSec(0.25, liteMode), ease: MOTION_EASE.in }}
-                className="local-text-scrim mt-6"
+                className="local-text-scrim mt-4"
               >
                 <p className="font-mono-hud cinema-legible pb-2.5 text-[11px] uppercase tracking-[0.2em] text-starlight/90 md:text-xs">
                   {meta.name} · Aligned Roster
