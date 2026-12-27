@@ -1,0 +1,42 @@
+{
+    "chapterRanges":  {
+                          "mission-flow":  {
+                                               "startFrame":  271,
+                                               "endFrame":  339
+                                           },
+                          "sprint-impact":  {
+                                                "startFrame":  340,
+                                                "endFrame":  411
+                                            },
+                          "domains":  {
+                                          "startFrame":  145,
+                                          "endFrame":  204
+                                      },
+                          "specs-rules":  {
+                                              "startFrame":  205,
+                                              "endFrame":  270
+                                          },
+                          "overview":  {
+                                           "startFrame":  0,
+                                           "endFrame":  144
+                                       },
+                          "prizes-protocols":  {
+                                                   "startFrame":  412,
+                                                   "endFrame":  470
+                                               },
+                          "timeline-entry":  {
+                                                 "startFrame":  471,
+                                                 "endFrame":  557
+                                             }
+                      },
+    "slug":  "codethon",
+    "sharedGrade":  "colorlevels=rimin=0.02:gimin=0.02:bimin=0.02,curves=all=\u00270/0 0.25/0.24 0.5/0.54 0.75/0.85 1/1\u0027,eq=saturation=1.08:contrast=1.04,unsharp=5:5:0.55:3:3:0.0",
+    "version":  "v2",
+    "heroIntroEndFrame":  106,
+    "fps":  24,
+    "litePath":  "/portals/codethon/v2/lite/frame_",
+    "generatedAt":  "2026-12-27T19:07:47.1140118+05:30",
+    "frameCount":  558,
+    "portraitPath":  "/portals/codethon/v2/portrait/frame_",
+    "desktopPath":  "/portals/codethon/v2/desktop/frame_"
+}

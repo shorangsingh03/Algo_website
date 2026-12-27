@@ -9,6 +9,7 @@ import SiteLoader from "@/components/site/SiteLoader"
 const loadSiteExperience = () => import("@/components/site/SiteExperience")
 const SiteExperience = lazy(loadSiteExperience)
 const EventPortalPage = lazy(() => import("@/components/portal/EventPortalPage"))
+const CodethonPortalPage = lazy(() => import("@/components/portal/codethon/CodethonPortalPage"))
 const AdminDashboard = lazy(() => import("@/components/admin/AdminDashboard"))
 
 interface DemoProps {
@@ -32,7 +33,6 @@ function SiteShell({
     typeof window !== "undefined" ? window.location.pathname : "/",
   )
 
-  // Prevent browser scroll restoration on refresh so the opening screen ("Have you ever wondered...") is never skipped
   useLayoutEffect(() => {
     if (typeof window === "undefined") return
     if ("scrollRestoration" in window.history) {
@@ -64,17 +64,27 @@ function SiteShell({
   }, [liteMode])
 
   const adminRoute = isAdminPath(pathname)
-  const activePortal = adminRoute ? null : getPortalConfig(getPortalSlugFromPath(pathname))
+  const portalSlug = adminRoute ? null : getPortalSlugFromPath(pathname)
+  const cleanPath = pathname.replace(/\/+$/, "").toLowerCase()
+  const isCodethonRoute =
+    !adminRoute &&
+    (portalSlug === "codethon" ||
+      portalSlug === "code-a-thon" ||
+      portalSlug === "codeathon" ||
+      cleanPath === "/events/codethon" ||
+      cleanPath === "/events/code-a-thon" ||
+      cleanPath === "/events/codeathon")
+  const activePortal = adminRoute || isCodethonRoute ? null : getPortalConfig(portalSlug)
 
   useLayoutEffect(() => {
-    if (adminRoute || activePortal) {
+    if (adminRoute || activePortal || isCodethonRoute) {
       document.getElementById("boot-loader")?.remove()
       document.documentElement.style.overflow = ""
       if (ignited) {
         setSkipLoaderOnReturn(true)
       }
     }
-  }, [adminRoute, activePortal, ignited])
+  }, [adminRoute, activePortal, isCodethonRoute, ignited])
 
   const handleIgnite = useCallback(
     (withAudio: boolean) => {
@@ -100,6 +110,20 @@ function SiteShell({
         }
       >
         <AdminDashboard />
+      </Suspense>
+    )
+  }
+
+  if (isCodethonRoute) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen w-full items-center justify-center bg-[#050505] font-mono-hud text-xs uppercase tracking-[0.24em] text-[#38BDF8]">
+            Entering CODE-A-THON Bridge...
+          </div>
+        }
+      >
+        <CodethonPortalPage autoEnter={portalAutoEnter} />
       </Suspense>
     )
   }

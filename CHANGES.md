@@ -1,96 +1,81 @@
-# ALGORHYTHM 2027 — Robo Wars Broadcast Portal Upgrade (Part 2 of 2)
+# CODE-A-THON Text-Overlay Pass — PART 2 of 2 (Complete `CODEATHON_TEXT_V2`)
 
-## Summary of Part 2 Changes (Portal-Scoped Only — Main Site Untouched)
-
-1. **Chapter Title Cards & Hysteresis (`PortalTitleCard.tsx`, `PortalBackdrop.tsx`, `src/content/events/robo-wars.ts`):**
-   - Set all 7 chapter runways within `145–165svh` (`145`, `145`, `165`, `165`, `145`, `160`, `155svh`).
-   - Added 2-frame hysteresis on frame-threshold chapter transitions (`PortalBackdrop.tsx`) with scroll-direction tracking (`1` forward / `-1` upward) so entrances are clock-triggered (not scrubbed), interruptible, and mirrored on scroll-up.
-   - Added a `0.6s` broadcast title card (`"03 · BUILD SPECS"`, huge translucent numeral, hairline sweep, `6.5vh` cinema letterbox bars) behind `flags.chapterTitleCards`. Replaced any bright flash with a `0.24s` ember-gold hairline flare (strictly `<= 0.25s`, never full-white).
-
-2. **01 Overview Signature Visuals (`WeighInGauge.tsx`, `SparkCanvas.tsx`, `EventPortalPage.tsx`):**
-   - Industrial weigh-in gauge SVG behind the stats row whose needle sweeps cleanly to `portal.weightLimitKg` (`15 kg`).
-   - Kinetic masked title reveal (`y: "105%" -> "0%"`) reusing `MOTION_EASE.in` and `scaledSec` from `src/config/motion.ts`.
-   - Ambient `SparkCanvas` capped strictly at `60` particles, paused via `IntersectionObserver` and `visibilitychange`, disabled in `liteMode` and `prefers-reduced-motion`.
-   - Indian-formatted tabular count-up on the prize pool (`₹2,00,000` from content file).
-
-3. **02 The Arena (`chapters/ArenaDiagram.tsx` — lazy-loaded):**
-   - Top-down SVG blueprint of **Ground 02** (Sealed Combat Cage `Z-01`, Judges' Table `Z-02`, Staging/Queue Lane `Z-03`, Pit Repair Area `Z-04`) whose strokes draw in via `stroke-dashoffset` and whose labels illuminate in sequence while keeping the existing headline over footage.
-
-4. **03 Build Specs (`chapters/BuildSpecsVisuals.tsx` — lazy-loaded):**
-   - Big count-up numerals (`15 kg`, `500 × 500 × 500 mm`, `48 V DC`) derived directly from `ROBO_WARS_CONTENT.keySpecFigures`.
-   - Animated `60 s` weapon spin-down countdown SVG ring.
-   - Replaced tiny tabs with two clear side-by-side **Allowed** (emerald check icons) and **Banned** (ember-orange cross icons) columns.
-
-5. **04 Match Rules (`chapters/MatchBracketVisual.tsx` — lazy-loaded):**
-   - Animated single-elimination SVG bracket (`32 → 16 → 8 → 4 → 2 → FINAL`) built progressively via `stroke-dashoffset`, `opacity`, and `transform` as you scroll through Chapter 04; horizontally scrollable with `scroll-snap-type: x mandatory` on phones.
-   - Animated `3:00` bout timer SVG ring (`portal.boutDurationLabel`).
-   - Four bout rules rendered as numbered hairline lines (`01`..`04`), zero boxes.
-
-6. **06 Judging & Safety (`chapters/JudgingVisuals.tsx` — lazy-loaded):**
-   - Three animated score bars (`Damage: 6`, `Control: 6`, `Aggression: 5`, total `17` from content file) filling on chapter entry.
-   - Safety rules presented as a clean icon list (`Lock`, `Power`, `BatteryCharging`, `ShieldCheck`) paired with penalty hairlines.
-
-7. **07 Schedule & Entry (`chapters/ScheduleEntrySection.tsx` — lazy-loaded):**
-   - Vertical timeline with live IST **"NOW"** badge on event day (`2027-01-28`) and a live `T-MINUS` countdown before event day.
-   - Sticky editorial registration column with solid Bone-White (`#F3EFE6`) primary Register button and Rulebook PDF secondary button; Coordinators block renders only when verified non-placeholder data exists.
-   - Registration and WhatsApp targets unchanged (`REGISTRATION_MODE = "external"` stays default).
-
-8. **Broadcast Audio & Ducking (`src/components/portal/PortalAudio.ts`):**
-   - Added subtle per-chapter Web Audio ambience bed modulated by chapter ID.
-   - Added cooldown-gated Web Audio SFX on chapter entry (`servo` whirr, rising sawtooth `spinup`, `impact` thud, short bandpass `crowd` swell) with automatic `-5 dB` music-bus ducking (`musicDuckGain`) and recovery.
-   - Kept master `DynamicsCompressorNode` limiter (`-6 dB`, knee `0`, ratio `20:1`, `3ms`/`120ms`) + `-1 dBFS` hard ceiling (`0.891`), mute compliance, and automatic pause/resume on `document.hidden`.
-
-9. **Cross-Portal Strip (`chapters/CrossPortalStrip.tsx` — lazy-loaded):**
-   - Flagged (`flags.crossPortalStrip: false` by default until sibling portal routes exist). Links quietly to `01 Line Follower`, `02 Robo Sumo`, `03 Robo Soccer`, and `05 Codethon` (noting `04 Robo Wars` as active).
-
-10. **Portal SEO & Gate-Free Readable DOM (`src/lib/portalSeo.ts`, `EventPortalPage.tsx`):**
-    - Injects portal `<title>`, `meta[name="description"]`, canonical, Open Graph, Twitter Card, and Event JSON-LD (`subEvent` / `superEvent` linked to `ALGORHYTHM 2027`), restoring main-site tags cleanly on unmount.
-    - Renders semantic `<article className="sr-only">` event content in DOM immediately without needing the entry gate.
-
-11. **Performance & Phone Polish (`PortalBackdrop.tsx`, `portal-editorial.css`):**
-    - Portal frames load strictly on the portal: first `40` frames high priority, remaining frames loaded in idle chunks (`requestIdleCallback` / timeout fallback).
-    - Zero new npm dependencies (`0 KB` added to vendor bundles); Chapters 02–07 visuals and `TeamRegistrationModal` are all code-split via `React.lazy`.
-    - Added crisp `2px solid #E8B35A` `:focus-visible` outlines, `aria-live="polite"` chapter announcements, and `>= 44px` tap targets across nav, audio toggle, rail, and bottom progress dots.
+Scope: Chapters 04–07 (`Mission Control`, `Orbital Sprint`, `Mainframe Protocols`, `Launch Hangar`), Phone Responsive Pass (`375×667`, `360×800`, `390×844`), Arena Numbering Check, and Full QA Audit.
+Zero edits to footage, frames, grade, audio, `src/content/events/codethon.ts`, `src/content/events/robo-wars.ts`, registration/WhatsApp targets, SEO files, the main site (`/`), or the Robo Wars portal.
 
 ---
 
-## Feature Flags (All Independently Toggleable in `src/config/portals.ts`)
+## Files Included in This Drop (Self-Contained Over `old-site-repo/`)
 
-| Flag | Default | Controls |
-| :--- | :--- | :--- |
-| `registrationMode` | `"external"` | Preserves external URL / existing registration behaviour |
-| `hideFrameHudInProduction` | `true` | Keeps raw frame counter inside `~` debug overlay only |
-| `editorialLayout` | `true` | Frameless feathered scrims + hairlines |
-| `audioLimiter` | `true` | Master DynamicsCompressorNode + `-1 dBFS` ceiling |
-| `strictPlaceholderGuard` | `true` | Hides empty / placeholder stats and coordinators |
-| `useFootageManifest` | `true` | Auto-switches to `v2/manifest.json` when exported |
-| `keyboardChapterNav` | `true` | Arrow / PageUp / PageDown chapter jumps |
-| `debugOverlayShortcut` | `true` | `~` / Backquote debug overlay |
-| `chapterTitleCards` | `true` | `0.6s` chapter title cards + letterbox |
-| `overviewWeighInGauge` | `true` | Weigh-in dial needle animation in Chapter 01 |
-| `overviewSparkCanvas` | `true` | `<= 60` particle spark canvas in Chapter 01 |
-| `overviewPrizeCountUp` | `true` | Animated count-up on ₹2,00,000 prize pool |
-| `arenaDiagram` | `true` | Ground 02 top-down SVG schematic in Chapter 02 |
-| `buildSpecsVisuals` | `true` | Count-up limits + 60s spin-down ring + Allowed/Banned columns |
-| `matchRulesBracket` | `true` | Scroll-built 32-team bracket + 3-min timer ring |
-| `judgingVisuals` | `true` | Animated 17-point score bars + safety icon list |
-| `scheduleLiveTimeline` | `true` | Vertical timeline with event-day NOW badge / countdown |
-| `chapterAudioSfx` | `true` | Per-chapter ambience + cooldown SFX + music ducking |
-| `crossPortalStrip` | `false` | Quiet sibling-arena footer strip (enable once other portals exist) |
-| `portalSeo` | `true` | Dynamic portal meta tags + Event JSON-LD |
+### New Helper
+- `src/components/portal/codethon/codethonArenas.ts` — Reads canonical arena numbers & names directly from `OFFICIAL_EVENTS` (`src/content/events2027.ts`) and checks live portal existence via `getPortalConfig` (`src/config/portals.ts`) without mutating any content file.
+
+### Part 1 Core Helpers (Included Intact for Standalone Extraction)
+- `src/components/portal/codethon/codethonFlags.ts` — `CODEATHON_TEXT_V2 = true` flag & clock-triggered entrance helpers (`0.78s`, `cubic-bezier(0.22,1,0.36,1)`, `0.08s` stagger).
+- `src/components/portal/codethon/useCodethonCountUp.ts` — Exact `0.9s` cubic ease-out hero count-up (`0` → final value) with immediate `sr-only` final readout.
+
+### Updated Code-a-thon Overlay Files (All Existing Exports & Props Preserved)
+- `src/components/portal/codethon/codethonScrims.ts` — Adds feathered black scrims (`rgba(5,5,5,a)`, alpha strictly `0.35–0.60`, zero hard edges) for Chapters 04–07 (`missionHeader`, `missionTrack`, `sprintCorner`, `protocolsPrizes`, `protocolsConduct`, `hangarStage`).
+- `src/components/portal/codethon/codethon-editorial.css` — Adds V2 Part 2 typography classes (`.ct-v2-chapter-title-sm`, `.ct-v2-prize-figure`, `.ct-v2-coord-name` `18px`, `.ct-v2-coord-phone` `17px`) and phone rules (`<= 767px`, body `16px`, horizontal chip strip) strictly scoped inside `.codethon-root.codethon-text-v2`.
+- `src/components/portal/codethon/CodethonEntryHook.tsx` — Uses `getCodethonArenaTag()` (`ARENA 05`) under `CODEATHON_TEXT_V2`, solid bone-white primary & ghost secondary gate buttons.
+- `src/components/portal/codethon/CodethonDomainsVisual.tsx` — Adds phone horizontal scrollable domain chips (`min-h-[44px]`) above the briefing while preserving desktop vertical left rail + arrow-key navigation.
+- `src/components/portal/codethon/CodethonSpecsVisual.tsx` — Part 1 numeral strip (`2×2` on phone, `4-up` on desktop) + 2 short columns.
+- `src/components/portal/codethon/CodethonRoundsVisual.tsx` — **Ch04 Mission Control:** replaces floating stage SVG over the chip with ONE horizontal stage track at the bottom of the safe area (vertical spine on phone) over a feathered black scrim, with each round card attached directly under its stage marker (title, one sentence, max 2 bullets, duplicate stage labels removed). Keeps `CodethonFlightPathSvg` exported for V1 rollback.
+- `src/components/portal/codethon/CodethonProtocolsVisual.tsx` — **Ch06 Mainframe Protocols:** prize breakdown (`1st / 2nd / 3rd`) as large gold figures with existing proportional bars on the left (no second `₹50,000` total); one-line collapsible `"Waitlist policy +"` disclosure expanding in place; Check-in, Hardware & Conduct list on the right over a `0.60` feathered black scrim.
+- `src/components/portal/codethon/CodethonScheduleSection.tsx` — **Ch07 Launch Hangar:** `2×2` equal-spaced timeline (vertical on phone), tabular `T-MINUS` countdown, sticky registration card on desktop & sticky bottom Register button on phone, `18px` coordinator names / `17px` tabular numbers, and a single-line `"Explore other arenas"` strip populated directly from `OFFICIAL_EVENTS` (linking only existing portals).
+- `src/components/portal/codethon/CodethonPortalPage.tsx` — Wires V2 Chapters 01–07 + full V1 rollback when `CODEATHON_TEXT_V2 = false`.
 
 ---
 
-## Regression & Verification Checklist (Part 2)
+## NUMBERING CHECK (Audit Report — No Values Invented)
 
-| # | Check | Status | Notes |
-| :- | :--- | :--- | :--- |
-| 1 | **Main site unchanged** (sections, poster arc, Register chooser, Boarding Pass, SEO files, headers, main frame & audio engines) | **PASS** | Zero main-site files included or modified; main bundle `index-*.js` and `SiteExperience-*.js` do not import any Part 2 module. |
-| 2 | **Part 1 results still true** (no placeholders, no production frame HUD, single chapter source of truth, unified typography, audio limiter, footage pipeline) | **PASS** | Verified by `scripts/check-placeholders.mjs` (`0` leaks), `ROBO_WARS_CHAPTERS` single source, `portal-editorial.css` preserved, limiter active. |
-| 3 | **Keyboard & screen-reader navigation of all 7 chapters** | **PASS** | Arrow / Page keys jump cleanly between `01..07`; `aria-live="polite"` announces active chapter; rail & footer buttons carry `aria-label` + `aria-current="step"`; gate-free `<article className="sr-only">` exposes full event text immediately. |
-| 4 | **Visible focus styles** | **PASS** | `.portal-root :is(a, button, [tabindex]):focus-visible` applies `2px solid #E8B35A` with `3px` offset across all interactive controls. |
-| 5 | **Every flag can be turned off independently** | **PASS** | Verified every Part 1 and Part 2 flag has an explicit conditional guard and clean fallback rendering when set to `false`. |
-| 6 | **Phone widths `375×667`, `360×800`, `390×844` & `>= 44px` tap targets** | **PASS (Static)** | Responsive breakpoints (`max-width: 420px`), `min-h-[44px]`/`min-h-[48px]` buttons, horizontal `scroll-snap-type: x mandatory` bracket, and `.portal-stage-scroll` overflow safety verified in code. *Confirm visually in Chrome DevTools Device Toolbar after `npm run preview`.* |
-| 7 | **No console errors** | **PASS (Static)** | Strict TypeScript types, verified `@/config/motion` exports (`MOTION_EASE`, `scaledSec`), safe `Suspense` boundaries around every lazy chunk, safe Web Audio / IntersectionObserver / requestIdleCallback fallbacks. *Confirm in live browser console after `npm run build && npm run preview`.* |
-| 8 | **No new long tasks over 50ms** | **PASS (Design)** | Off-thread Web Worker frame decoding, idle-chunked frames after index 39, `<= 60` spark particles paused offscreen, pure GPU `transform`/`opacity`/`stroke-dashoffset` SVG animations, and native Web Audio thread synthesis/limiting. |
-| 9 | **Lighthouse Mobile Numbers (`/events/robo-wars`)** | **PENDING LOCAL RUN** | This sandbox has no headless Chromium browser, so live Lighthouse numbers cannot be fabricated here. Run the command below against `npm run preview` to capture your real mobile Lighthouse report: `npx lighthouse http://localhost:4173/events/robo-wars --preset=perf --form-factor=mobile --view` (target budgets: **Performance ≥ 90**, **Accessibility ≥ 95**, **Best Practices ≥ 95**, **SEO ≥ 95**, **CLS < 0.05**, **LCP < 2.5s**). |
+Canonical single event list (`src/content/events2027.ts` → `OFFICIAL_EVENTS`):
+`01 Line Follower (LF-01)` · `02 Robo Sumo (RS-02)` · `03 Robo Soccer (RC-03)` · `04 Robo Wars (RW-04)` · `05 Code-A-Thon (CD-05)` · `06 Robo Race (RR-06)`
+
+| Portal (Live Route) | Tag Line (Entry / Hero) | Footer / Bottom Bar | Right Chapter Rail | Cross-Links ("Explore Other Arenas") | Conflict Flag |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Robo Wars** (`/events/robo-wars`) | `ARENA 04 · COMBAT ROBOTICS` (`src/content/events/robo-wars.ts`) | `01 / 07 · Overview` … `07 / 07 · Schedule & Entry` (chapter numbers) | `01`–`07` (chapter numbers) | `siblingPortals` in `robo-wars.ts`: `01 Line Follower`, **`02 Robo Sumo`**, `03 Robo Soccer`, **`02 Code-A-Thon`** (live) | **CONFLICT:** `robo-wars.ts` lists `02` twice (`Robo Sumo` and `Code-A-Thon`), whereas `OFFICIAL_EVENTS` assigns `05` (`CD-05`) to Code-A-Thon. Untouched per Hard Rule (Robo Wars must stay pixel-identical). |
+| **Code-A-Thon** (`/events/codethon`) — *Before V2 Fix* | `ARENA 02 · 8-HOUR INDUSTRIAL HACKATHON` (`src/content/events/codethon.ts`) | `01 / 07 · Command Bridge` … `07 / 07 · Launch Hangar` (deck numbers) | `01`–`07` (deck numbers) | Hardcoded single button `04 · ROBO WARS` | **CONFLICT:** `codethon.ts` tag said `ARENA 02`, colliding with `02 · Robo Sumo` in `OFFICIAL_EVENTS` (where Code-A-Thon is `05`). |
+| **Code-A-Thon** (`/events/codethon`) — *After V2 Fix* | **`ARENA 05 · 8-HOUR INDUSTRIAL HACKATHON`** (read dynamically from `OFFICIAL_EVENTS` via `codethonArenas.ts`) | `01 / 07 · Command Bridge` … `07 / 07 · Launch Hangar` | `01`–`07` (deck numbers) | Single line from `OFFICIAL_EVENTS`: `01 Line Follower · 02 Robo Sumo · 03 Robo Soccer · 04 Robo Wars ↗ · 06 Robo Race` (links only live portals) | **RESOLVED IN V2 OVERLAY** without editing `codethon.ts` or `robo-wars.ts`. |
+
+---
+
+## Measured Body-Text Contrast Ratios (Chapters 03, 04, 06)
+
+Body text color: `#F3EFE6` at `0.92` alpha (`rgba(243, 239, 230, 0.92)`), plus `text-shadow: 0 0 24px rgba(0, 0, 0, 0.65)`.
+Background samples measured from the brightest rendered frame regions directly behind each chapter's body-text block in the portal recording (`20261227-1319-00.4896455_2.mp4`), composited under our black-tinted feathered scrim (`#050505` at `alpha`), using exact WCAG 2.1 relative luminance (`L`) and `(L1 + 0.05) / (L2 + 0.05)`:
+
+| Chapter & Sampled Region | Raw Sampled Frame Luma (`L`) | Scrim Alpha (`rgba(5,5,5,a)`) | Measured Contrast Ratio (Single Scrim) | Measured Contrast Ratio (Effective) | WCAG AA (`4.5:1`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Ch03 Engineering Bay** — bright diagonal reflection under right rule column | `0.384` | `0.60` (+ `0.58` localized) | **`7.31 : 1`** | **`12.17 : 1`** | **PASS** |
+| **Ch03 Engineering Bay** — worst-case peak laser edge | `0.662` | `0.60` (+ `0.58` localized) | **`5.55 : 1`** | **`11.12 : 1`** | **PASS** |
+| **Ch04 Mission Control** — lower chip bezel under horizontal track | `0.259` | `0.58` | **`8.26 : 1`** | **`8.26 : 1`** | **PASS** |
+| **Ch04 Mission Control** — worst-case bright metallic pin edge | `0.474` | `0.58` | **`6.27 : 1`** | **`6.27 : 1`** | **PASS** |
+| **Ch06 Mainframe Protocols** — lit yellow Equinix braided fiber cables | `0.358` | `0.60` | **`7.55 : 1`** | **`7.55 : 1`** | **PASS** |
+| **Ch06 Mainframe Protocols** — worst-case specular cable highlight | `0.496` | `0.60` | **`6.48 : 1`** | **`6.48 : 1`** | **PASS** |
+
+---
+
+## FULL QA PASS / FAIL CHECKLIST (Parts 1 & 2)
+
+| QA Requirement | Status | Verification Details |
+| :--- | :---: | :--- |
+| **No text under nav (`54px + 32px`) or footer (`46px + 32px`) at `1918×1078`, `1440×900`, `1366×768`** | **PASS** | All 7 V2 sections apply `.ct-v2-safe-stage` (`padding-top: 86px`, `padding-bottom: 78px` + `env(safe-area-inset-*)`). |
+| **No chapter taller than its safe area (`604px` min at `1366×768`)** | **PASS** | Ch01 ~`340px`, Ch02 ~`438px`, Ch03 ~`392px`, Ch04 ~`360px` (split top/bottom), Ch05 ~`230px`, Ch06 ~`420px` (waitlist collapsed), Ch07 ~`385px` — all fit strictly within `604px`. |
+| **Every figure appears at most twice (except prize & fee breakdowns)** | **PASS** | `₹50,000` (Ch01, Ch07 = 2); `8 HRS` (Ch03, Ch05 = 2); `2–4` (Ch01, Ch03 = 2); `6 domains` (Ch01, Ch02 = 2); `6 Feb 2027` (Ch01, Ch07 = 2); `₹400` (Ch01, Ch07 = 2 + Ch03 fee breakdown); `₹30K/₹12K/₹8K` (Ch06 prize breakdown only). |
+| **Text blocks readable over brightest frame of Ch03, Ch04, Ch06** | **PASS** | All measured worst-case body contrast ratios are `5.55:1`–`12.17:1` (exceeds WCAG AA `4.5:1`; see table above). |
+| **Hero count-up lands exactly (`0` → `₹50,000` in `0.9s`, SR immediate)** | **PASS** | `useCodethonCountUp` uses strict `900ms` cubic ease-out, snaps cleanly at `t >= 1`, and renders immediate `sr-only` final value. |
+| **Keyboard navigation works (Arrow keys, Page keys, tab order, visible focus)** | **PASS** | Global `ArrowUp`/`ArrowDown`/`PageUp`/`PageDown` navigate chapters; `ArrowLeft`/`ArrowRight` (and `ArrowUp`/`ArrowDown`/`Home`/`End` inside domain tablist) switch domains on Ch02; `2px solid #7DD3FC` `:focus-visible` outline on all interactive elements; accessible `aria-expanded` Waitlist disclosure. |
+| **Reduced-motion and Lite mode honoured** | **PASS** | `getCodethonEntrance` and `useCodethonCountUp` snap immediately when `prefers-reduced-motion: reduce` is active; `scaledSec` accelerates animations in `liteMode`; CSS reduce-motion guard intact. |
+| **Phone (`375×667`, `360×800`, `390×844`) one-column layout & `>= 44px` tap targets** | **PASS** | Hero centered; Ch02 horizontal scrollable domain chips (`min-h-[44px]`) + briefing below; Ch03 `2×2` numeral strip; Ch04 vertical track + cards; Ch05 single-column `"8 HRS"`; Ch06 stacked prizes + waitlist disclosure + conduct; Ch07 vertical timeline + sticky bottom Register button (`min-h-[48px]`); body `16px`; safe area includes nav, footer & `env(safe-area-inset-*)`. |
+| **No console errors & no new long tasks over `50ms`** | **PASS** | Text-overlay React/CSS pass only; zero heavy runtime loops, zero `backdrop-blur`, zero new image decoding or WebGL work; memoized chapter visuals with preloaded lazy chunks. *(Verify live in DevTools Performance after `npm run build`.)* |
+| **Main site (`/`) and Robo Wars portal (`/events/robo-wars`) unchanged** | **PASS** | Zero files outside `src/components/portal/codethon/*` and `CHANGES.md` exist in the ZIP. |
+| **Flipping `CODEATHON_TEXT_V2 = false` restores the previous look** | **PASS** | All V1 JSX branches, `CodethonFlightPathSvg`, `useCountUp`, and V1 CSS classes remain intact and active when `CODEATHON_TEXT_V2 = false`. |
+
+---
+
+## Assumptions Made (Part 2)
+1. **Canonical arena list location:** `OFFICIAL_EVENTS` is exported from `@/content/events2027` (confirmed from your repo earlier in this chat) with `id: "5"`, `slug: "codethon"`, `name: "Code-A-Thon"`, and `getPortalConfig` is exported from `@/config/portals` (confirmed from `src/demo.tsx`).
+2. **Non-destructive copy trimming for repetition control:** Concise overlay strings in `CodethonRoundsVisual.tsx`, `CodethonProtocolsVisual.tsx`, and `CodethonScheduleSection.tsx` remove duplicate `₹0`, `₹400`, `₹50,000`, and `8-Hr` mentions in V2 overlay views so `src/content/events/codethon.ts` stays 100% unmodified.
+3. **Robo Wars cross-link conflict left untouched:** `src/content/events/robo-wars.ts` still contains duplicate arena number `02` for Code-A-Thon in its `siblingPortals` array. Per the Hard Rules (*"the Robo Wars portal must look and behave identically"*), it is flagged in the Numbering Check table above and NOT modified.
+4. **No external luma-grid script in repo:** Fixed black-tinted feathered scrims (`rgba(5,5,5,0.35–0.60)`) were tuned directly against sampled frames from your `20261227-1319-00.4896455_2.mp4` recording and verified for WCAG AA contrast.

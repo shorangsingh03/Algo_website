@@ -1,0 +1,227 @@
+{
+  "_readme": "Codethon v2-HD 24fps Real Cinema & Hardware Edit \u2014 1440x810 crisp WebP quality 82, zero faces, zero logos.",
+  "slug": "codethon",
+  "version": "v2",
+  "outputBase": "/portals/codethon",
+  "fps": 24,
+  "heroIntroSeconds": 4.43,
+  "palette": {
+    "filmBlack": "#050505",
+    "boneWhite": "#F3EFE6",
+    "gold": "#E8B35A",
+    "telemetryCyan": "#4FD1C5",
+    "electricBlue": "#38BDF8"
+  },
+  "sharedGrade": {
+    "description": "Crisp high-clarity ALGORHYTHM Obsidian + Electric Blue + Warm Gold grade (lifted midtones + fine sharpness).",
+    "ffmpegFilter": "colorlevels=rimin=0.02:gimin=0.02:bimin=0.02,curves=all='0/0 0.25/0.24 0.5/0.54 0.75/0.85 1/1',eq=saturation=1.08:contrast=1.04,unsharp=5:5:0.55:3:3:0.0"
+  },
+  "exports": {
+    "desktop": {
+      "width": 1440,
+      "height": 810,
+      "quality": 82
+    },
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "quality": 76
+    },
+    "lite": {
+      "width": 540,
+      "height": 960,
+      "quality": 70
+    }
+  },
+  "chapters": [
+    {
+      "id": "intro-circuits",
+      "chapterId": "overview",
+      "number": "00A",
+      "name": "Intro A - Circuit Traces",
+      "sourceClip": "real_01_asml.mp4",
+      "in": "00:00:09.6",
+      "out": "00:00:11.8",
+      "slowFactor": 1.0,
+      "zoom": 1.04,
+      "xfade": "dissolve",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.02:contrast=1.08:saturation=0.98,colorbalance=rs=-0.02:gs=0.01:bs=0.05",
+      "shotListComment": "Dark obsidian 3D metallic circuit maze flythrough."
+    },
+    {
+      "id": "intro-wormhole",
+      "chapterId": "overview",
+      "number": "00B",
+      "name": "Intro B - Wormhole Tunnel",
+      "sourceClip": "clip_03.mp4",
+      "in": "00:02:53.5",
+      "out": "00:02:55.3",
+      "slowFactor": 1.2,
+      "zoom": 1.04,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.04:contrast=1.09:saturation=1.10,colorbalance=rs=-0.02:gs=0.01:bs=0.06",
+      "shotListComment": "Pure glowing relativistic wormhole tunnel (starts after astronaut)."
+    },
+    {
+      "id": "command-orbit",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "Deck 01 - Orbital Horizon",
+      "sourceClip": "real_03_interstellar.mp4",
+      "in": "00:03:06.9",
+      "out": "00:03:08.1",
+      "slowFactor": 2.1,
+      "zoom": 1.04,
+      "xfade": "smoothleft",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.02:contrast=1.07:saturation=1.08,colorbalance=rs=-0.03:gs=0.01:bs=0.07",
+      "shotListComment": "Spacecraft hull gliding over Earth's glowing horizon with starflare."
+    },
+    {
+      "id": "data-vault",
+      "chapterId": "domains",
+      "number": "02",
+      "name": "Deck 02 - Silicon Data Grid",
+      "sourceClip": "real_01_asml.mp4",
+      "in": "00:01:54.5",
+      "out": "00:01:56.6",
+      "slowFactor": 1.35,
+      "zoom": 1.04,
+      "xfade": "smoothleft",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.02:contrast=1.08:saturation=1.10",
+      "shotListComment": "Macro glowing electric-blue microchip circuitry."
+    },
+    {
+      "id": "engineering-bay",
+      "chapterId": "specs-rules",
+      "number": "03",
+      "name": "Deck 03 - Laser Lithography Bay",
+      "sourceClip": "real_01_asml.mp4",
+      "in": "00:00:15.8",
+      "out": "00:00:18.4",
+      "slowFactor": 1.2,
+      "zoom": 1.04,
+      "xfade": "smoothleft",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.03:contrast=1.07:saturation=1.05",
+      "shotListComment": "Pitch-black lithography hardware chamber projecting an electric-blue laser cone."
+    },
+    {
+      "id": "mission-control",
+      "chapterId": "mission-flow",
+      "number": "04",
+      "name": "Deck 04 - Obsidian Command Core",
+      "sourceClip": "real_01_asml.mp4",
+      "in": "00:00:01.0",
+      "out": "00:00:03.8",
+      "slowFactor": 1.15,
+      "zoom": 1.04,
+      "xfade": "dissolve",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.03:contrast=1.08:saturation=1.02,colorbalance=rs=-0.02:gs=0.01:bs=0.06",
+      "shotListComment": "Dark obsidian glowing processor command architecture."
+    },
+    {
+      "id": "deep-space-sprint",
+      "chapterId": "sprint-impact",
+      "number": "05",
+      "name": "Deck 05 - Deep Space Orbit",
+      "sourceClip": "real_05_2001.mp4",
+      "in": "00:00:25.2",
+      "out": "00:00:28.4",
+      "slowFactor": 1.05,
+      "zoom": 1.04,
+      "xfade": "fadeblack",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.01:contrast=1.08:saturation=1.06,colorbalance=rs=-0.02:gs=0.01:bs=0.05",
+      "shotListComment": "Rotating orbital space station gliding above blue Earth."
+    },
+    {
+      "id": "airlock-protocols",
+      "chapterId": "prizes-protocols",
+      "number": "06",
+      "name": "Deck 06 - Gold & Cyan Fiber Core",
+      "sourceClip": "real_02_nvidia.mp4",
+      "in": "00:03:35.8",
+      "out": "00:03:37.5",
+      "slowFactor": 1.65,
+      "zoom": 1.22,
+      "xfade": "smoothleft",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.1,
+      "gradeTweak": "eq=brightness=0.02:contrast=1.08:saturation=1.04",
+      "shotListComment": "Equinix AI data center symmetrical black racks with gold & cyan fiber optics."
+    },
+    {
+      "id": "launch-hangar",
+      "chapterId": "timeline-entry",
+      "number": "07",
+      "name": "Deck 07 - Launch Hangar Viewport",
+      "sourceClip": "real_05_2001.mp4",
+      "in": "00:03:06.5",
+      "out": "00:03:10.1",
+      "slowFactor": 1.05,
+      "zoom": 1.04,
+      "xfade": "none",
+      "xfadeDuration": 0,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=brightness=0.02:contrast=1.08:saturation=0.98,colorbalance=rs=-0.01:gs=0.01:bs=0.04",
+      "shotListComment": "Symmetrical dark-steel launch bay viewport opening onto starry space."
+    }
+  ]
+}

@@ -788,7 +788,7 @@ export default function EventPortalPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: exitY, transition: stageExitTransition }}
               transition={stageTransition}
-              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full flex-col justify-center overflow-y-auto px-5 pb-[58px] pt-[66px] sm:px-10 md:overflow-hidden lg:px-16"
+              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full flex-col justify-start md:justify-center overflow-y-auto px-5 pb-[64px] pt-[70px] sm:px-10 md:overflow-hidden lg:px-16"
             >
               <div className="mx-auto w-full max-w-[1160px]">
                 <span className="font-mono-hud portal-label portal-legible block text-stellar">
@@ -831,7 +831,7 @@ export default function EventPortalPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: exitY, transition: stageExitTransition }}
               transition={stageTransition}
-              className="absolute inset-0 portal-scrim-left portal-stage-scroll pointer-events-auto flex h-full w-full items-center overflow-y-auto px-5 pb-[58px] pt-[66px] sm:px-10 md:overflow-hidden lg:px-16"
+              className="absolute inset-0 portal-scrim-left portal-stage-scroll pointer-events-auto flex h-full w-full items-start md:items-center overflow-y-auto px-5 pb-[64px] pt-[70px] sm:px-10 md:overflow-hidden lg:px-16"
             >
               <div className="mx-auto w-full max-w-[1160px]">
                 <span className="font-mono-hud portal-label portal-legible block text-stellar">
@@ -873,7 +873,7 @@ export default function EventPortalPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: exitY, transition: stageExitTransition }}
               transition={stageTransition}
-              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-center overflow-y-auto px-5 pb-[58px] pt-[66px] sm:px-10 md:overflow-hidden lg:px-16"
+              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-start md:items-center overflow-y-auto px-5 pb-[64px] pt-[70px] sm:px-10 md:overflow-hidden lg:px-16"
             >
               <div className="mx-auto w-full max-w-[1160px]">
                 <span className="font-mono-hud portal-label portal-legible block text-stellar">
@@ -953,7 +953,7 @@ export default function EventPortalPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: exitY, transition: stageExitTransition }}
               transition={stageTransition}
-              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-center overflow-y-auto px-5 pb-[58px] pt-[66px] sm:px-10 md:overflow-hidden lg:px-16"
+              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-start md:items-center overflow-y-auto px-5 pb-[64px] pt-[70px] sm:px-10 md:overflow-hidden lg:px-16"
             >
               <div className="mx-auto w-full max-w-[1160px]">
                 <span className="font-mono-hud portal-label portal-legible block text-stellar">
@@ -990,7 +990,7 @@ export default function EventPortalPage({
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: exitY, transition: stageExitTransition }}
               transition={stageTransition}
-              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-center overflow-y-auto px-5 pb-[58px] pt-[66px] sm:px-10 md:overflow-hidden lg:px-16"
+              className="absolute inset-0 portal-scrim-bottom portal-stage-scroll pointer-events-auto flex h-full w-full items-start md:items-center overflow-y-auto px-5 pb-[64px] pt-[70px] sm:px-10 md:overflow-hidden lg:px-16"
             >
               <Suspense fallback={null}>
                 <ScheduleEntrySection

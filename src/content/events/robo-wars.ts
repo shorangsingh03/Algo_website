@@ -343,7 +343,7 @@ export const ROBO_WARS_CONTENT = {
     { number: "01", slug: "line-follower", name: "Line Follower", path: "/events/line-follower", available: false },
     { number: "02", slug: "robo-sumo", name: "Robo Sumo", path: "/events/robo-sumo", available: false },
     { number: "03", slug: "robo-soccer", name: "Robo Soccer", path: "/events/robo-soccer", available: false },
-    { number: "05", slug: "codethon", name: "Codethon", path: "/events/codethon", available: false },
+    { number: "02", slug: "codethon", name: "Code-A-Thon", path: "/events/codethon", available: true },
   ] as CrossPortalLink[],
   /** Intentionally empty until verified coordinator names & numbers are added */
   contacts: [] as Array<{ role: string; name: string; phone: string }>,

@@ -1,0 +1,372 @@
+.codethon-root {
+  --ct-black: #050505;
+  --ct-bone: #F3EFE6;
+  --ct-gold: #E8B35A;
+  --ct-blue: #38BDF8;
+  --ct-cyan: #4FD1C5;
+  background-color: var(--ct-black);
+  color: var(--ct-bone);
+}
+
+.codethon-root :is(a, button, [tabindex]):focus-visible {
+  outline: 2px solid #7DD3FC;
+  outline-offset: 3px;
+}
+
+/* ============================================================================
+   V1 LEGACY CLASSES (preserved intact for CODEATHON_TEXT_V2 = false rollback)
+   ============================================================================ */
+.codethon-root .ct-hero-title {
+  font-size: clamp(38px, 4.9vw, 70px);
+  line-height: 0.94;
+  letter-spacing: 0.03em;
+  text-wrap: balance;
+  background: linear-gradient(180deg, #FFFFFF 0%, #E0F2FE 56%, #7DD3FC 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.codethon-root .ct-chapter-title {
+  font-size: clamp(23px, 2.5vw, 36px);
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+}
+
+.codethon-root .ct-body {
+  font-size: 13.5px;
+  line-height: 1.48;
+  max-width: 54ch;
+}
+
+@media (min-width: 768px) {
+  .codethon-root .ct-body {
+    font-size: 14.5px;
+  }
+}
+
+.codethon-root .ct-row {
+  font-size: 13px;
+  line-height: 1.42;
+}
+
+@media (min-width: 768px) {
+  .codethon-root .ct-row {
+    font-size: 13.5px;
+  }
+}
+
+.codethon-root .ct-label {
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.codethon-root .ct-figure {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.codethon-root .ct-stat-value {
+  font-size: clamp(19px, 1.7vw, 24px);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ct-bone);
+}
+
+.codethon-root .ct-stat-big {
+  font-size: clamp(20px, 1.9vw, 28px);
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+  color: var(--ct-bone);
+}
+
+.ct-scrim-bridge {
+  background:
+    linear-gradient(to bottom, rgba(5, 5, 5, 0.72) 0%, rgba(5, 5, 5, 0.36) 24%, rgba(5, 5, 5, 0) 44%),
+    linear-gradient(to top, rgba(5, 5, 5, 0.78) 0%, rgba(5, 5, 5, 0.42) 22%, rgba(5, 5, 5, 0) 40%);
+}
+.ct-scrim-right {
+  background: linear-gradient(270deg, rgba(5, 5, 5, 0.84) 0%, rgba(5, 5, 5, 0.70) 46%, rgba(5, 5, 5, 0.24) 68%, rgba(5, 5, 5, 0) 86%);
+}
+.ct-scrim-left {
+  background: linear-gradient(90deg, rgba(5, 5, 5, 0.84) 0%, rgba(5, 5, 5, 0.68) 44%, rgba(5, 5, 5, 0.20) 64%, rgba(5, 5, 5, 0) 82%);
+}
+.ct-scrim-split-tb {
+  background:
+    linear-gradient(to bottom, rgba(5, 5, 5, 0.78) 0%, rgba(5, 5, 5, 0.42) 26%, rgba(5, 5, 5, 0) 44%),
+    linear-gradient(to top, rgba(5, 5, 5, 0.84) 0%, rgba(5, 5, 5, 0.56) 32%, rgba(5, 5, 5, 0) 52%);
+}
+.ct-scrim-wings {
+  background:
+    linear-gradient(90deg, rgba(5, 5, 5, 0.82) 0%, rgba(5, 5, 5, 0.54) 30%, rgba(5, 5, 5, 0) 46%),
+    linear-gradient(270deg, rgba(5, 5, 5, 0.82) 0%, rgba(5, 5, 5, 0.54) 30%, rgba(5, 5, 5, 0) 46%);
+}
+.ct-scrim-corner-tr {
+  background: radial-gradient(ellipse 58% 54% at 84% 26%, rgba(5, 5, 5, 0.72) 0%, rgba(5, 5, 5, 0.34) 56%, rgba(5, 5, 5, 0) 100%);
+}
+.ct-scrim-hangar {
+  background: linear-gradient(to top, rgba(5, 5, 5, 0.86) 0%, rgba(5, 5, 5, 0.68) 38%, rgba(5, 5, 5, 0.16) 58%, rgba(5, 5, 5, 0) 72%);
+}
+
+.ct-hairline {
+  border-color: rgba(243, 239, 230, 0.18);
+}
+
+.codethon-root .ct-legible {
+  text-shadow: 0 2px 14px rgba(5, 5, 5, 0.92);
+}
+
+.ct-stage-scroll {
+  scrollbar-width: none;
+}
+.ct-stage-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* ============================================================================
+   CODEATHON_TEXT_V2 — REFINED PROPORTIONAL SYSTEM (Zero Clipping, Crisp Edges)
+   ============================================================================ */
+.codethon-root.codethon-text-v2 {
+  --ct-v2-accent: #7DD3FC;
+  --ct-v2-gold: #E8B35A;
+  --ct-v2-bone: #F3EFE6;
+  --ct-v2-bone-muted: rgba(243, 239, 230, 0.76);
+  --ct-v2-hairline: rgba(243, 239, 230, 0.18);
+  --ct-nav-h: 54px;
+  --ct-footer-h: 46px;
+  --ct-safe-top: calc(var(--ct-nav-h) + 28px + env(safe-area-inset-top, 0px));
+  --ct-safe-bottom: calc(var(--ct-footer-h) + 28px + env(safe-area-inset-bottom, 0px));
+}
+
+.codethon-text-v2 .ct-v2-safe-stage {
+  padding-top: var(--ct-safe-top);
+  padding-bottom: var(--ct-safe-bottom);
+}
+
+/* Crisp subtle dark edge + soft halo for instant legibility over bright cinema */
+.codethon-text-v2 .ct-v2-shadow {
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-hero-title {
+  font-size: clamp(44px, 6.2vw, 96px);
+  line-height: 0.94;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--ct-v2-bone);
+  -webkit-text-stroke: 0.8px rgba(5, 5, 5, 0.7);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 6px rgba(5, 5, 5, 0.92),
+    0 0 24px rgba(0, 0, 0, 0.75);
+}
+
+@media (max-width: 639px) {
+  .codethon-text-v2 .ct-v2-hero-title {
+    font-size: clamp(34px, 10vw, 52px);
+    line-height: 0.96;
+  }
+}
+
+.codethon-text-v2 .ct-v2-chapter-title {
+  font-size: clamp(28px, 3vw, 46px);
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ct-v2-bone);
+  -webkit-text-stroke: 0.6px rgba(5, 5, 5, 0.65);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 4px rgba(5, 5, 5, 0.92),
+    0 0 20px rgba(0, 0, 0, 0.7);
+}
+
+.codethon-text-v2 .ct-v2-chapter-title-sm {
+  font-size: clamp(24px, 2.5vw, 38px);
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ct-v2-bone);
+  -webkit-text-stroke: 0.5px rgba(5, 5, 5, 0.65);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 4px rgba(5, 5, 5, 0.92),
+    0 0 20px rgba(0, 0, 0, 0.7);
+}
+
+.codethon-text-v2 .ct-v2-body {
+  font-size: 15px;
+  line-height: 1.48;
+  max-width: 58ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.72);
+}
+
+@media (min-width: 1536px) {
+  .codethon-text-v2 .ct-v2-body {
+    font-size: 16.5px;
+  }
+}
+
+.codethon-text-v2 .ct-v2-list-item {
+  font-size: 14.5px;
+  line-height: 1.42;
+  max-width: 58ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.72);
+}
+
+@media (min-width: 1536px) {
+  .codethon-text-v2 .ct-v2-list-item {
+    font-size: 15.5px;
+  }
+}
+
+.codethon-text-v2 .ct-v2-eyebrow {
+  font-size: 11.5px;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ct-v2-accent);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.78);
+}
+
+@media (min-width: 1536px) {
+  .codethon-text-v2 .ct-v2-eyebrow {
+    font-size: 12.5px;
+  }
+}
+
+.codethon-text-v2 .ct-v2-meta-label {
+  font-size: 11.5px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ct-v2-bone-muted);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.75);
+}
+
+.codethon-text-v2 .ct-v2-figure {
+  font-size: clamp(32px, 2.8vw, 48px);
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-text-stroke: 0.5px rgba(5, 5, 5, 0.65);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 4px rgba(5, 5, 5, 0.92),
+    0 0 20px rgba(0, 0, 0, 0.7);
+}
+
+.codethon-text-v2 .ct-v2-readout-value {
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-text-stroke: 0.4px rgba(5, 5, 5, 0.6);
+  paint-order: stroke fill;
+  text-shadow:
+    0 1px 3px rgba(5, 5, 5, 0.95),
+    0 0 16px rgba(0, 0, 0, 0.72);
+}
+
+@media (min-width: 1536px) {
+  .codethon-text-v2 .ct-v2-readout-value {
+    font-size: 28px;
+  }
+}
+
+.codethon-text-v2 .ct-v2-domain-item {
+  font-size: clamp(17px, 1.25vw, 21px);
+  line-height: 1.22;
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 16px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-caption {
+  font-size: 13px;
+  line-height: 1.38;
+  color: rgba(243, 239, 230, 0.82);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-prize-figure {
+  font-size: clamp(26px, 2.3vw, 36px);
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: var(--ct-v2-gold);
+  -webkit-text-stroke: 0.4px rgba(5, 5, 5, 0.6);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 4px rgba(5, 5, 5, 0.92),
+    0 0 18px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-coord-name {
+  font-size: 16px;
+  line-height: 1.25;
+  color: var(--ct-v2-bone);
+  text-shadow: 0 1px 3px rgba(5, 5, 5, 0.95), 0 0 16px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-coord-phone {
+  font-size: 15px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: rgba(243, 239, 230, 0.88);
+  text-shadow: 0 1px 3px rgba(5, 5, 5, 0.95), 0 0 16px rgba(0, 0, 0, 0.72);
+}
+
+.codethon-text-v2 .ct-v2-chip-strip {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.codethon-text-v2 .ct-v2-chip-strip::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .codethon-root.codethon-text-v2 {
+    --ct-safe-top: calc(var(--ct-nav-h) + 20px + env(safe-area-inset-top, 0px));
+    --ct-safe-bottom: calc(var(--ct-footer-h) + 20px + env(safe-area-inset-bottom, 0px));
+  }
+  .codethon-text-v2 .ct-v2-body,
+  .codethon-text-v2 .ct-v2-list-item {
+    font-size: 15.5px;
+    line-height: 1.44;
+  }
+  .codethon-text-v2 .ct-v2-figure {
+    font-size: clamp(28px, 8.5vw, 38px);
+  }
+  .codethon-text-v2 .ct-v2-prize-figure {
+    font-size: clamp(24px, 7.2vw, 32px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .codethon-root *,
+  .codethon-root *::before,
+  .codethon-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
