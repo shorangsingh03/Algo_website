@@ -306,3 +306,11 @@ export function getPortalConfig(slug: string | null): PortalConfig | null {
   if (!slug) return null
   return PORTALS[slug.toLowerCase()] ?? null
 }
+
+
+export function hasLivePortal(slug: string | null | undefined): boolean {
+  if (!slug) return false
+  const key = slug.toLowerCase()
+  if (key === "codethon" || key === "code-a-thon" || key === "codeathon") return true
+  return Boolean(PORTALS[key])
+}

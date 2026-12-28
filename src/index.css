@@ -631,3 +631,49 @@ button:disabled,
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* MAIN_SITE_LEGIBILITY_V2 — Crisp letter borders & soft dark readability on main site */
+#site-content-layer .cinema-legible,
+#site-content-layer h1,
+#site-content-layer h2,
+#site-content-layer h3 {
+  -webkit-text-stroke: 0.6px rgba(5, 5, 5, 0.72);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 6px rgba(5, 5, 5, 0.96),
+    0 0 22px rgba(5, 5, 5, 0.85);
+}
+
+#site-content-layer p,
+#site-content-layer li,
+#site-content-layer dt,
+#site-content-layer dd {
+  text-shadow:
+    0 1px 3px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(5, 5, 5, 0.82);
+}
+
+/* Soft edge-free readability backing behind Act 02/03/04/05 interlude statements */
+#site-content-layer #horizon-dive,
+#site-content-layer #legacy-bridge,
+#site-content-layer #window-view,
+#site-content-layer #core-impact {
+  position: relative;
+}
+
+#site-content-layer #horizon-dive h2,
+#site-content-layer #horizon-dive p,
+#site-content-layer #legacy-bridge h2,
+#site-content-layer #legacy-bridge p,
+#site-content-layer #window-view h2,
+#site-content-layer #window-view p,
+#site-content-layer #core-impact h2,
+#site-content-layer #core-impact p {
+  text-shadow:
+    -1px -1px 0 rgba(5, 5, 5, 0.85),
+     1px -1px 0 rgba(5, 5, 5, 0.85),
+    -1px  1px 0 rgba(5, 5, 5, 0.85),
+     1px  1px 0 rgba(5, 5, 5, 0.85),
+     0    4px 26px rgba(5, 5, 5, 0.96);
+}

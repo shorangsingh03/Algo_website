@@ -181,3 +181,37 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+
+/* ROBO_WARS_TEXT_STROKE_V1 — Crisp dark letter borders for bright arena backgrounds */
+.portal-root .portal-hero-title,
+.portal-root .portal-chapter-title {
+  -webkit-text-stroke: 1px rgba(5, 5, 5, 0.82);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 6px rgba(5, 5, 5, 0.96),
+    0 0 18px rgba(5, 5, 5, 0.82);
+}
+
+.portal-root .portal-hero-stat-value,
+.portal-root .portal-stat-big {
+  -webkit-text-stroke: 0.75px rgba(5, 5, 5, 0.78);
+  paint-order: stroke fill;
+  text-shadow:
+    0 1px 4px rgba(5, 5, 5, 0.96),
+    0 0 14px rgba(5, 5, 5, 0.80);
+}
+
+.portal-root .portal-body,
+.portal-root .portal-row,
+.portal-root .portal-label,
+.portal-root .portal-legible {
+  -webkit-text-stroke: 0.45px rgba(5, 5, 5, 0.72);
+  paint-order: stroke fill;
+  text-shadow:
+    -1px -1px 0 rgba(5, 5, 5, 0.85),
+     1px -1px 0 rgba(5, 5, 5, 0.85),
+    -1px  1px 0 rgba(5, 5, 5, 0.85),
+     1px  1px 0 rgba(5, 5, 5, 0.85),
+     0    2px 12px rgba(5, 5, 5, 0.92);
+}

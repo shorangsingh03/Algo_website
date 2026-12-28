@@ -12,7 +12,7 @@ import { PortalAudioController } from "@/components/portal/PortalAudio"
 import { formatInr, useCountUp } from "@/components/portal/WeighInGauge"
 import CodethonBackdrop, { type CodethonIntroPhase } from "@/components/portal/codethon/CodethonBackdrop"
 import CodethonEntryHook from "@/components/portal/codethon/CodethonEntryHook"
-import { CodethonFlightPathSvg } from "@/components/portal/codethon/CodethonRoundsVisual"
+import { CodethonFlightPathSvg } from "@/components/portal/codethon/CodethonFlightPathSvg"
 import {
   CODEATHON_TEXT_V2,
   getCodethonEntrance,

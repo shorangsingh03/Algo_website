@@ -25,10 +25,10 @@ export const BEAT_EFFECT_COOLDOWN_MS = 1500
 /** Calibrated cinematic runway heights (balanced middle ground: deliberate, smooth pacing) */
 export const RUNWAY_HEIGHTS = {
   about: "160svh",
-  plunge: "195svh",
-  horizon_line: "115svh",
-  legacy: "240svh",
-  hyperjump: "155svh",
+  plunge: "133svh",
+  horizon_line: "90svh",
+  legacy: "180svh",
+  hyperjump: "109svh",
   factions: "170svh",
   window: "155svh",
   poster_arc: "180svh",

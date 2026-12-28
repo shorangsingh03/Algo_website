@@ -91,7 +91,7 @@ export default function TeamRegistrationModal({
   const selectedOfficial =
     OFFICIAL_EVENTS.find((ev) => ev.slug === eventSlug) ?? OFFICIAL_EVENTS[0]
   const liveEvent = liveSettings[eventSlug]
-  const maxMembers = liveEvent?.team_size_max ?? (eventSlug === "codethon" ? 2 : 4)
+  const maxMembers = liveEvent?.team_size_max ?? (4)
   const needsBotName = liveEvent?.needs_bot_name ?? eventSlug !== "codethon"
   const entryFee = liveEvent?.entry_fee || selectedOfficial.fee
   const upiId = liveEvent?.upi_id || ""

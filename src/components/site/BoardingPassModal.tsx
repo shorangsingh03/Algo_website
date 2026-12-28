@@ -264,7 +264,7 @@ export default function BoardingPassModal() {
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           onClick={closePassModal}
-          className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-[#050505]/96 p-5"
+          className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-[#050505] p-5" style={{ backgroundColor: "rgba(5, 5, 5, 0.96)" }} /* BOARDING_PASS_OPAQUE_V1 */
         >
           <motion.div
             initial={{ opacity: 0, y: 16 }}

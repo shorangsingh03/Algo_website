@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { FACTION_META, type FestivalEvent } from "@/content/algorhythm"
 import { OFFICIAL_EVENTS, type OfficialEvent } from "@/content/events2027"
-import { getPortalConfig } from "@/config/portals"
+import { hasLivePortal } from "@/config/portals"
 import { navigateTo } from "@/lib/router"
 import { RUNWAY_HEIGHTS } from "@/config/beats"
 import { useFilmReady } from "@/lib/useFilmReady"
@@ -386,13 +386,13 @@ export default function EventsSection() {
                         onClick={() => {
                           spaceAudio.onUi("tick")
                           const off = active as unknown as OfficialEvent
-                          if (getPortalConfig(off.slug)) navigateTo(off.portalPath)
+                          if (hasLivePortal(off.slug)) navigateTo(off.portalPath)
                           else setDossier(active)
                         }}
                         className="font-mono-hud inline-flex min-h-[44px] items-center justify-center gap-1.5 bg-[#F3EFE6] px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#050505] transition active:scale-[0.98]"
                       >
                         <span>
-                          {getPortalConfig((active as unknown as OfficialEvent).slug) ? "Enter Arena" : "Arena Info"}
+                          {hasLivePortal((active as unknown as OfficialEvent).slug) ? "Enter Arena" : "Arena Info"}
                         </span>
                         <ArrowUpRight className="h-3.5 w-3.5" />
                       </button>
@@ -527,7 +527,7 @@ export default function EventsSection() {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-3">
-                      {getPortalConfig((active as unknown as OfficialEvent).slug) && (
+                      {hasLivePortal((active as unknown as OfficialEvent).slug) && (
                         <button
                           type="button"
                           onClick={() => {
@@ -758,7 +758,7 @@ export default function EventsSection() {
                 className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-starlight/15 bg-[#050505] px-5 py-3.5 sm:px-8 sm:py-4"
                 style={{ paddingBottom: "max(1rem, env(safe-area-inset-bottom, 1rem))" }}
               >
-                {getPortalConfig((dossier as unknown as OfficialEvent).slug) ? (
+                {hasLivePortal((dossier as unknown as OfficialEvent).slug) ? (
                   <button
                     type="button"
                     onClick={() => {
