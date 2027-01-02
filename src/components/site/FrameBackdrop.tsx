@@ -221,6 +221,14 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
         worker = new Worker(workerUrl)
         worker.onmessage = (event: MessageEvent<{ index: number; bitmap: ImageBitmap }>) =>
           store(event.data.index, event.data.bitmap)
+        worker.onerror = () => {
+          try {
+            worker?.terminate()
+          } catch {
+            // ignore
+          }
+          worker = null
+        }
       } catch {
         worker = null
       }
@@ -412,8 +420,8 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
     const requestWindow = (center: number) => {
       if (!ignitedRef.current) return
       const step = liteMode ? 2 : 1
-      const ahead = 44
-      const behind = 16
+      const ahead = liteMode ? 22 : isTouchOrMobile ? 28 : 44
+      const behind = liteMode ? 8 : isTouchOrMobile ? 8 : 16
       const wanted: Array<{ index: number; cost: number }> = []
       const seen = new Set<number>()
 
@@ -433,7 +441,8 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
       }
 
       wanted.sort((a, b) => a.cost - b.cost)
-      const list = wanted.slice(0, 60).map((item) => item.index)
+      const maxReq = liteMode ? 26 : isTouchOrMobile ? 36 : 60
+      const list = wanted.slice(0, maxReq).map((item) => item.index)
       if (list.length === 0) return
 
       const w = ensureWorker()
@@ -981,7 +990,7 @@ export default function FrameBackdrop({ ignited }: { ignited: boolean }) {
                   className={`font-tabular text-[10px] tracking-[0.14em] transition-colors duration-200 ${
                     isCurrent
                       ? "text-[#E8B35A]"
-                      : "text-starlight/35 group-hover:text-starlight/80"
+                      : "text-starlight/60 group-hover:text-starlight/80"
                   }`}
                 >
                   {num}

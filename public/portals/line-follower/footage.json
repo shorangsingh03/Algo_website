@@ -1,0 +1,153 @@
+{
+  "_readme": "Line Follower (PATH BLITZ - Arena 01) multi-source curated 30fps space-grid & precision optics edit: golden wireframe materialize + cyan light corridor (lf_01_tron_cycle) -> dark-space optical sensor hardware (lf_02_asml) -> golden light-trail carve + symmetrical 90-deg laser split + wide orbital ribbon arena (lf_01_tron_cycle). Zero people, zero logos.",
+  "slug": "line-follower",
+  "version": "v2",
+  "outputBase": "/portals/line-follower",
+  "fps": 30,
+  "heroIntroSeconds": 2.65,
+  "sharedGrade": {
+    "ffmpegFilter": "curves=all='0/0 0.14/0.10 0.50/0.54 0.84/0.91 1/1',eq=contrast=1.08:saturation=1.10:gamma=1.00,unsharp=5:5:0.35:3:3:0.0"
+  },
+  "exports": {
+    "desktop": {
+      "width": 1280,
+      "height": 720,
+      "quality": 82
+    },
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "quality": 76
+    },
+    "lite": {
+      "width": 540,
+      "height": 960,
+      "quality": 72
+    }
+  },
+  "chapters": [
+    {
+      "id": "lf-01a-wireframe-spawn",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "Hook - Golden Wireframe Holo Materialize",
+      "sourceClip": "lf_01_tron_cycle.mp4",
+      "in": "00:00:06.80",
+      "out": "00:00:09.10",
+      "slowFactor": 1.15,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.10"
+    },
+    {
+      "id": "lf-01b-orbital-corridor",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "The Track - Symmetrical Cyan Light-Rail Corridor",
+      "sourceClip": "lf_01_tron_cycle.mp4",
+      "in": "00:01:12.00",
+      "out": "00:01:14.70",
+      "slowFactor": 1.05,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.10"
+    },
+    {
+      "id": "lf-02-optical-sensor",
+      "chapterId": "specs",
+      "number": "02",
+      "name": "Bot & Power - Dark-Space Optical Sensor Array",
+      "sourceClip": "lf_02_asml.mp4",
+      "fallbackClip": "lf_01_tron_cycle.mp4",
+      "fallbackIn": "00:03:46.20",
+      "fallbackOut": "00:03:49.00",
+      "in": "00:00:15.80",
+      "out": "00:00:18.60",
+      "slowFactor": 1.15,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=gamma=1.06:contrast=1.08:saturation=1.08"
+    },
+    {
+      "id": "lf-03-golden-light-carve",
+      "chapterId": "rules",
+      "number": "03",
+      "name": "Run & Penalties - Blazing Golden Light Trail Carve",
+      "sourceClip": "lf_01_tron_cycle.mp4",
+      "in": "00:01:57.60",
+      "out": "00:02:00.40",
+      "slowFactor": 1.1,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.12"
+    },
+    {
+      "id": "lf-04-laser-grid-split",
+      "chapterId": "velocity",
+      "number": "04",
+      "name": "Autonomous Pace - Symmetrical 90-Deg Laser Split",
+      "sourceClip": "lf_01_tron_cycle.mp4",
+      "in": "00:01:02.20",
+      "out": "00:01:05.40",
+      "slowFactor": 1.05,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.12"
+    },
+    {
+      "id": "lf-05-orbital-ribbon-finale",
+      "chapterId": "entry",
+      "number": "05",
+      "name": "Orbital Entry - Wide Light-Ribbon Arena",
+      "sourceClip": "lf_01_tron_cycle.mp4",
+      "in": "00:02:56.80",
+      "out": "00:03:00.10",
+      "slowFactor": 1.15,
+      "zoom": 1.04,
+      "xfade": "none",
+      "xfadeDuration": 0.0,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.48,
+      "gradeTweak": "eq=gamma=1.06:contrast=1.08:saturation=1.10"
+    }
+  ]
+}

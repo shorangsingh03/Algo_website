@@ -18,7 +18,9 @@ import FaqSection from "@/components/site/FaqSection"
 import { ContactSection, SiteFooter } from "@/components/site/ContactSection"
 import RegistrationSheet from "@/components/site/RegistrationSheet"
 import FreeFlightEgg from "@/components/site/FreeFlightEgg"
-import AudioDebugOverlay from "@/components/site/AudioDebugOverlay"
+const AudioDebugOverlay = import.meta.env.DEV
+  ? lazy(() => import("@/components/site/AudioDebugOverlay"))
+  : null
 import { CursorStage } from "@/components/ui/motion-cursor"
 
 const BoardingPassModal = lazy(() => import("@/components/site/BoardingPassModal"))
@@ -140,7 +142,11 @@ export default function SiteExperience({
         </Suspense>
       )}
       <FreeFlightEgg />
-      <AudioDebugOverlay />
+      {AudioDebugOverlay && (
+        <Suspense fallback={null}>
+          <AudioDebugOverlay />
+        </Suspense>
+      )}
     </CursorStage>
   )
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from "react"
-import * as XLSX from "@e965/xlsx"
+import type * as XlsxType from "@e965/xlsx"
 import {
   AlertCircle,
   ArrowLeft,
@@ -65,7 +65,7 @@ function buildExportRows(rows: RegistrationRecord[], eventNames: Record<string, 
   })
 }
 
-function autoFitSheet(ws: XLSX.WorkSheet, rows: Array<Record<string, unknown>>) {
+function autoFitSheet(ws: XlsxType.WorkSheet, rows: Array<Record<string, unknown>>) {
   if (rows.length === 0) return
   const keys = Object.keys(rows[0])
   ws["!cols"] = keys.map((k) => {
@@ -130,27 +130,38 @@ export default function AdminDashboard() {
     setLoadingData(true)
     setDataError("")
     try {
-      const [regRes, evRes] = await Promise.all([
-        supabase
+      const evPromise = supabase
+        .from("event_settings")
+        .select("*")
+        .order("code", { ascending: true })
+
+      // Paginate registrations in 1,000-row batches so KPIs & Excel exports never truncate
+      const PAGE_SIZE = 1000
+      const allRegs: RegistrationRecord[] = []
+      let from = 0
+      while (true) {
+        const regRes = await supabase
           .from("registrations")
           .select("*")
-          .order("created_at", { ascending: false }),
-        supabase
-          .from("event_settings")
-          .select("*")
-          .order("code", { ascending: true }),
-      ])
-
-      if (regRes.error) {
-        throw new Error(
-          regRes.error.message ||
-            "Access denied. Ensure your email is inserted into public.admin_users.",
-        )
+          .order("created_at", { ascending: false })
+          .range(from, from + PAGE_SIZE - 1)
+        if (regRes.error) {
+          throw new Error(
+            regRes.error.message ||
+              "Access denied. Ensure your email is inserted into public.admin_users.",
+          )
+        }
+        const batch = (regRes.data as RegistrationRecord[]) ?? []
+        allRegs.push(...batch)
+        if (batch.length < PAGE_SIZE) break
+        from += PAGE_SIZE
       }
+
+      const evRes = await evPromise
       if (evRes.error) {
         throw new Error(evRes.error.message)
       }
-      setRegistrations((regRes.data as RegistrationRecord[]) ?? [])
+      setRegistrations(allRegs)
       setEvents((evRes.data as AdminEventSetting[]) ?? [])
     } catch (err) {
       setDataError(err instanceof Error ? err.message : "Failed to load dashboard data.")
@@ -237,40 +248,67 @@ export default function AdminDashboard() {
     status: "pending" | "verified" | "rejected",
   ) => {
     if (!supabase) return
-    const { error } = await supabase
+    setDataError("")
+    const { data, error } = await supabase
       .from("registrations")
       .update({ payment_status: status })
       .eq("id", id)
-    if (!error) {
-      setRegistrations((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, payment_status: status } : r)),
-      )
-      setSelectedSquad((prev) => (prev && prev.id === id ? { ...prev, payment_status: status } : prev))
+      .select("id")
+    if (error) {
+      setDataError(`Failed to update payment status: ${error.message}`)
+      return
     }
+    if (!data || data.length === 0) {
+      setDataError("Payment update was blocked (0 rows updated). Verify your admin_users permission.")
+      return
+    }
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, payment_status: status } : r)),
+    )
+    setSelectedSquad((prev) => (prev && prev.id === id ? { ...prev, payment_status: status } : prev))
   }
 
   const toggleCheckIn = async (id: string, next: boolean) => {
     if (!supabase) return
-    const { error } = await supabase
+    setDataError("")
+    const { data, error } = await supabase
       .from("registrations")
       .update({ checked_in: next })
       .eq("id", id)
-    if (!error) {
-      setRegistrations((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, checked_in: next } : r)),
-      )
-      setSelectedSquad((prev) => (prev && prev.id === id ? { ...prev, checked_in: next } : prev))
+      .select("id")
+    if (error) {
+      setDataError(`Failed to update check-in status: ${error.message}`)
+      return
     }
+    if (!data || data.length === 0) {
+      setDataError("Check-in update was blocked (0 rows updated). Verify your admin_users permission.")
+      return
+    }
+    setRegistrations((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, checked_in: next } : r)),
+    )
+    setSelectedSquad((prev) => (prev && prev.id === id ? { ...prev, checked_in: next } : prev))
   }
 
   const deleteRegistration = async (id: string, code: string) => {
     if (!supabase) return
     if (!window.confirm(`Permanently delete registration ${code}?`)) return
-    const { error } = await supabase.from("registrations").delete().eq("id", id)
-    if (!error) {
-      setRegistrations((prev) => prev.filter((r) => r.id !== id))
-      if (selectedSquad?.id === id) setSelectedSquad(null)
+    setDataError("")
+    const { data, error } = await supabase
+      .from("registrations")
+      .delete()
+      .eq("id", id)
+      .select("id")
+    if (error) {
+      setDataError(`Failed to delete ${code}: ${error.message}`)
+      return
     }
+    if (!data || data.length === 0) {
+      setDataError(`Delete for ${code} was blocked (0 rows deleted). Verify your admin_users permission.`)
+      return
+    }
+    setRegistrations((prev) => prev.filter((r) => r.id !== id))
+    if (selectedSquad?.id === id) setSelectedSquad(null)
   }
 
   const updateLocalEvent = (slug: string, patch: Partial<AdminEventSetting>) => {
@@ -282,7 +320,7 @@ export default function AdminDashboard() {
     setSavingSlug(ev.slug)
     setDataError("")
     try {
-      const { error } = await supabase
+      const { data, error } = await supabase
         .from("event_settings")
         .update({
           entry_fee: ev.entry_fee.trim(),
@@ -304,7 +342,11 @@ export default function AdminDashboard() {
           updated_at: new Date().toISOString(),
         })
         .eq("slug", ev.slug)
+        .select("slug")
       if (error) throw error
+      if (!data || data.length === 0) {
+        throw new Error("Settings update was blocked (0 rows updated). Verify your admin_users permission.")
+      }
       invalidateEventSettingsCache()
       setSavedSlug(ev.slug)
       window.setTimeout(() => setSavedSlug(null), 2000)
@@ -315,8 +357,9 @@ export default function AdminDashboard() {
     }
   }
 
-  // Export 1: Filtered view as single-sheet .xlsx
-  const exportFilteredExcel = () => {
+  // Export 1: Filtered view as single-sheet .xlsx (dynamically loads xlsx only on demand)
+  const exportFilteredExcel = async () => {
+    const XLSX = await import("@e965/xlsx")
     const rows = buildExportRows(filtered, eventNameMap)
     const wb = XLSX.utils.book_new()
     const ws = XLSX.utils.json_to_sheet(rows.length > 0 ? rows : [{ Notice: "No matching registrations" }])
@@ -327,7 +370,8 @@ export default function AdminDashboard() {
   }
 
   // Export 2: Master multi-sheet .xlsx (All Squads + 1 tab per official event)
-  const exportMasterExcel = () => {
+  const exportMasterExcel = async () => {
+    const XLSX = await import("@e965/xlsx")
     const wb = XLSX.utils.book_new()
     const allRows = buildExportRows(registrations, eventNameMap)
     const wsAll = XLSX.utils.json_to_sheet(allRows.length > 0 ? allRows : [{ Notice: "No registrations yet" }])
@@ -514,7 +558,7 @@ export default function AdminDashboard() {
 
                 <button
                   type="button"
-                  onClick={exportFilteredExcel}
+                  onClick={() => void exportFilteredExcel()}
                   className="font-mono-hud inline-flex min-h-[38px] items-center gap-1.5 border border-stellar/50 px-3.5 text-[11px] uppercase tracking-[0.15em] text-stellar transition hover:border-stellar hover:text-stellarlight"
                 >
                   <Download className="h-3.5 w-3.5" />
@@ -523,7 +567,7 @@ export default function AdminDashboard() {
 
                 <button
                   type="button"
-                  onClick={exportMasterExcel}
+                  onClick={() => void exportMasterExcel()}
                   className="font-mono-hud inline-flex min-h-[38px] items-center gap-1.5 bg-[#F3EFE6] px-4 text-[11px] font-semibold uppercase tracking-[0.15em] text-[#050505] transition hover:bg-stellarlight"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5" />

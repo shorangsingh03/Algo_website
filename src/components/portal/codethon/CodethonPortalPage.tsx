@@ -205,8 +205,9 @@ export default function CodethonPortalPage({
           target.tagName === "SELECT" ||
           target.isContentEditable)
       if (inInput) return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
 
-      if (e.key === "~" || e.key === "`" || e.code === "Backquote") {
+      if (import.meta.env.DEV && (e.key === "~" || e.key === "`" || e.code === "Backquote")) {
         e.preventDefault()
         setDebugOpen((prev) => !prev)
         return
@@ -564,7 +565,7 @@ export default function CodethonPortalPage({
                 onClick={() => jumpToChapter(ch.id)}
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`Jump to deck ${ch.number}: ${ch.name}`}
-                className="group relative flex min-h-[30px] items-center gap-2.5 py-0.5"
+                className="group relative flex min-h-[44px] items-center gap-2.5 py-0.5"
               >
                 <span className="font-mono-hud pointer-events-none translate-x-1 whitespace-nowrap bg-[#050505] px-2.5 py-1 text-[12px] uppercase tracking-[0.14em] text-starlight/95 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">
                   {ch.name}
@@ -1343,8 +1344,8 @@ export default function CodethonPortalPage({
         </div>
       </div>
 
-      {/* Developer Debug HUD (~ key) */}
-      {debugOpen && (
+      {/* Developer Debug HUD (~ key, DEV only) */}
+      {import.meta.env.DEV && debugOpen && (
         <aside
           aria-label="Codethon debug overlay"
           className="fixed left-4 top-[64px] z-50 border border-[#7DD3FC]/50 bg-[#050505]/95 px-4 py-3 font-mono-hud text-[12px] text-starlight"

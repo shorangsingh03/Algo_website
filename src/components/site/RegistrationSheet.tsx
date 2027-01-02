@@ -152,6 +152,7 @@ export default function RegistrationSheet() {
       </AnimatePresence>
 
       <TeamRegistrationModal
+        key={modalSlug ?? "closed"}
         open={modalSlug !== null}
         initialEventSlug={modalSlug ?? "robo-wars"}
         onClose={() => setModalSlug(null)}

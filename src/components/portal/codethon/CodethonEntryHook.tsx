@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowRight, VolumeX } from "lucide-react"
 import { CODETHON_CONTENT } from "@/content/events/codethon"
 import { CODEATHON_TEXT_V2 } from "@/components/portal/codethon/codethonFlags"
@@ -14,6 +14,17 @@ export default function CodethonEntryHook({
   onEnter: (withAudio: boolean) => void
 }) {
   const [phase, setPhase] = useState<"gate" | "opening" | "done">("gate")
+  const primaryBtnRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (phase !== "gate") return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    primaryBtnRef.current?.focus({ preventScroll: true })
+    return () => {
+      document.body.style.overflow = prevOverflow
+    }
+  }, [phase])
 
   const trigger = (withAudio: boolean) => {
     if (phase !== "gate") return
@@ -120,7 +131,8 @@ export default function CodethonEntryHook({
           {CODEATHON_TEXT_V2 ? (
             <>
               <button
-                type="button"
+                ref={primaryBtnRef}
+            type="button"
                 onClick={() => trigger(true)}
                 className="font-mono-hud ct-v2-meta-label inline-flex min-h-[48px] items-center gap-2.5 bg-[#F3EFE6] px-7 font-semibold text-[#050505] transition hover:bg-white"
                 style={{ textShadow: "none", color: "#050505" }}

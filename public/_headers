@@ -1,5 +1,9 @@
-/index.html
-  Cache-Control: no-cache, no-store, must-revalidate
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
 
 /frames-film/*
   Cache-Control: public, max-age=31536000, immutable
@@ -10,17 +14,8 @@
 /frames-film-portrait-lite/*
   Cache-Control: public, max-age=31536000, immutable
 
+/portals/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+
 /audio/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/posters/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/gallery/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/fonts/*
-  Cache-Control: public, max-age=31536000, immutable
-
-/assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=604800

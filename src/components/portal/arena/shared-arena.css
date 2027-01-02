@@ -1,0 +1,827 @@
+.arena-root {
+  --ar-black: #050505;
+  --ar-bone: #F3EFE6;
+  --ar-bone-muted: rgba(243, 239, 230, 0.76);
+  --ar-accent: #60A5FA;
+  --ar-secondary: #7DD3FC;
+  --ar-gold: #E8B35A;
+  --ar-nav-h: 54px;
+  --ar-footer-h: 46px;
+  --ar-safe-top: calc(var(--ar-nav-h) + 28px + env(safe-area-inset-top, 0px));
+  --ar-safe-bottom: calc(var(--ar-footer-h) + 28px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--ar-black);
+  color: var(--ar-bone);
+}
+
+.arena-root :is(a, button, [tabindex]):focus-visible {
+  outline: 2px solid var(--ar-accent);
+  outline-offset: 3px;
+}
+
+.arena-root .ar-safe-stage {
+  padding-top: var(--ar-safe-top);
+  padding-bottom: var(--ar-safe-bottom);
+}
+
+.arena-root .ar-hero-title {
+  font-size: clamp(42px, 6vw, 92px);
+  line-height: 0.94;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  color: var(--ar-bone);
+  -webkit-text-stroke: 0.85px rgba(5, 5, 5, 0.78);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 6px rgba(5, 5, 5, 0.95),
+    0 0 24px rgba(0, 0, 0, 0.78);
+}
+
+@media (max-width: 639px) {
+  .arena-root .ar-hero-title {
+    font-size: clamp(32px, 9.8vw, 48px);
+    white-space: normal;
+    line-height: 0.96;
+  }
+}
+
+.arena-root .ar-chapter-title {
+  font-size: clamp(26px, 2.9vw, 44px);
+  line-height: 1.06;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  -webkit-text-stroke: 0.65px rgba(5, 5, 5, 0.72);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 5px rgba(5, 5, 5, 0.94),
+    0 0 20px rgba(0, 0, 0, 0.72);
+}
+
+.arena-root .ar-body {
+  font-size: 15px;
+  line-height: 1.48;
+  max-width: 58ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.74);
+}
+
+@media (min-width: 1536px) {
+  .arena-root .ar-body {
+    font-size: 16.5px;
+  }
+}
+
+.arena-root .ar-list-item {
+  font-size: 14.5px;
+  line-height: 1.42;
+  max-width: 58ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.74);
+}
+
+.arena-root .ar-eyebrow {
+  font-size: 11.5px;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ar-accent);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.96),
+    0 0 14px rgba(0, 0, 0, 0.8);
+}
+
+.arena-root .ar-meta-label {
+  font-size: 11.5px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ar-bone-muted);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.75);
+}
+
+.arena-root .ar-figure {
+  font-size: clamp(30px, 2.7vw, 46px);
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-text-stroke: 0.55px rgba(5, 5, 5, 0.7);
+  paint-order: stroke fill;
+  text-shadow:
+    0 2px 5px rgba(5, 5, 5, 0.94),
+    0 0 20px rgba(0, 0, 0, 0.72);
+}
+
+.arena-root .ar-readout-val {
+  font-size: 24px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  -webkit-text-stroke: 0.45px rgba(5, 5, 5, 0.65);
+  paint-order: stroke fill;
+  text-shadow:
+    0 1px 3px rgba(5, 5, 5, 0.95),
+    0 0 16px rgba(0, 0, 0, 0.74);
+}
+
+.arena-root .ar-caption {
+  font-size: 13px;
+  line-height: 1.38;
+  color: rgba(243, 239, 230, 0.84);
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.74);
+}
+
+.arena-root .ar-shadow {
+  text-shadow:
+    0 1px 2px rgba(5, 5, 5, 0.95),
+    0 0 18px rgba(0, 0, 0, 0.74);
+}
+
+.arena-root .ar-stage-scroll {
+  scrollbar-width: none;
+}
+.arena-root .ar-stage-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+
+/* Distinct per-arena visual accents */
+.arena-root .ar-hud-corners {
+  position: relative;
+}
+.arena-root .ar-hud-corners::before,
+.arena-root .ar-hud-corners::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
+  border-color: var(--ar-accent);
+}
+.arena-root .ar-hud-corners::before {
+  top: 0;
+  left: 0;
+  border-top: 2px solid var(--ar-accent);
+  border-left: 2px solid var(--ar-accent);
+}
+.arena-root .ar-hud-corners::after {
+  bottom: 0;
+  right: 0;
+  border-bottom: 2px solid var(--ar-accent);
+  border-right: 2px solid var(--ar-accent);
+}
+
+.arena-root .ar-f1-light {
+  width: 11px;
+  height: 11px;
+  border-radius: 9999px;
+  background-color: #EF4444;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.85);
+}
+
+.arena-root .ar-sumo-badge {
+  border-left: 3px solid var(--ar-accent);
+  background: rgba(5, 5, 5, 0.65);
+}
+
+@media (max-width: 767px) {
+  .arena-root {
+    --ar-safe-top: calc(var(--ar-nav-h) + 20px + env(safe-area-inset-top, 0px));
+    --ar-safe-bottom: calc(var(--ar-footer-h) + 20px + env(safe-area-inset-bottom, 0px));
+  }
+  .arena-root .ar-body,
+  .arena-root .ar-list-item {
+    font-size: 15.5px;
+    line-height: 1.44;
+  }
+}
+
+
+/* ============================================================================
+   PORTAL_TEXT_V3 GLOBAL SYSTEM (Part 1: Visibility, Safe Area, Type, Colour)
+   ============================================================================ */
+.arena-root.portal-text-v3 {
+  --ar-v3-safe-top: calc(var(--ar-nav-h) + 32px + env(safe-area-inset-top, 0px));
+  --ar-v3-safe-bottom: calc(var(--ar-footer-h) + 32px + env(safe-area-inset-bottom, 0px));
+}
+
+.portal-text-v3 .ar-v3-safe {
+  padding-top: var(--ar-v3-safe-top);
+  padding-bottom: var(--ar-v3-safe-bottom);
+}
+
+.portal-text-v3 .ar-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.portal-text-v3 .ar-v3-shadow {
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Hero Title: exact clamp(64px, 9vw, 150px) */
+.portal-text-v3 .ar-v3-hero-title {
+  font-size: clamp(64px, 9vw, 150px);
+  line-height: 0.90;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Hero Title inside narrow 38vw column (Line Follower): stays strictly within 64px..150px, zero overflow */
+.portal-text-v3 .ar-v3-hero-title-col {
+  font-size: clamp(64px, 5vw, 96px);
+  line-height: 0.90;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-v3-hero-title,
+  .portal-text-v3 .ar-v3-hero-title-col {
+    font-size: clamp(40px, 11vw, 64px);
+    line-height: 0.94;
+  }
+}
+
+/* Chapter Headings: exact clamp(40px, 4vw, 72px) */
+.portal-text-v3 .ar-v3-chapter-title {
+  font-size: clamp(40px, 4vw, 72px);
+  line-height: 1.00;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Column Chapter Heading (strictly within 40px..72px for 38vw left column) */
+.portal-text-v3 .ar-v3-chapter-title-col {
+  font-size: clamp(40px, 3vw, 54px);
+  line-height: 1.02;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-v3-chapter-title,
+  .portal-text-v3 .ar-v3-chapter-title-col {
+    font-size: clamp(28px, 7.6vw, 40px);
+    line-height: 1.04;
+  }
+}
+
+/* Body 17-18px, max 60ch */
+.portal-text-v3 .ar-v3-body {
+  font-size: 17px;
+  line-height: 1.44;
+  max-width: 60ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 1440px) {
+  .portal-text-v3 .ar-v3-body {
+    font-size: 18px;
+  }
+}
+
+/* List items 16-17px, max 60ch */
+.portal-text-v3 .ar-v3-list {
+  font-size: 16px;
+  line-height: 1.38;
+  max-width: 60ch;
+  color: rgba(243, 239, 230, 0.94);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 1440px) {
+  .portal-text-v3 .ar-v3-list {
+    font-size: 17px;
+  }
+}
+
+/* Labels 12-13px — strictly NEVER smaller than 12px */
+.portal-text-v3 .ar-v3-eyebrow {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ar-accent);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 1440px) {
+  .portal-text-v3 .ar-v3-eyebrow {
+    font-size: 13px;
+  }
+}
+
+.portal-text-v3 .ar-v3-label {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(243, 239, 230, 0.78);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (min-width: 1440px) {
+  .portal-text-v3 .ar-v3-label {
+    font-size: 13px;
+  }
+}
+
+/* Figures 40-64px, tabular, never wrap */
+.portal-text-v3 .ar-v3-figure {
+  font-size: clamp(40px, 3.4vw, 64px);
+  line-height: 1.00;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Compact stat numerals (hero & readout): tabular, NEVER wrap mid-value */
+.portal-text-v3 .ar-v3-stat {
+  font-size: clamp(22px, 1.75vw, 30px);
+  line-height: 1.1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.portal-text-v3 .ar-v3-caption {
+  font-size: 14px;
+  line-height: 1.36;
+  color: rgba(243, 239, 230, 0.84);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Localized text-block feathered scrim wrapper (+15% bleed, zero hard edges) */
+.portal-text-v3 .ar-v3-scrim-wrap {
+  position: relative;
+}
+
+.portal-text-v3 .ar-v3-scrim-bg {
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.portal-text-v3 .ar-v3-scrim-content {
+  position: relative;
+  z-index: 1;
+}
+
+@media (max-width: 767px) {
+  .arena-root.portal-text-v3 {
+    --ar-v3-safe-top: calc(var(--ar-nav-h) + 20px + env(safe-area-inset-top, 0px));
+    --ar-v3-safe-bottom: calc(var(--ar-footer-h) + 20px + env(safe-area-inset-bottom, 0px));
+  }
+  .portal-text-v3 .ar-v3-body,
+  .portal-text-v3 .ar-v3-list {
+    font-size: 16px;
+    line-height: 1.42;
+  }
+  .portal-text-v3 .ar-v3-figure {
+    font-size: clamp(32px, 9vw, 44px);
+  }
+}
+
+
+/* Part 2: Large statement scale for Robo Soccer Ch04 & Robo Race Ch04 */
+.portal-text-v3 .ar-v3-statement-figure {
+  font-size: clamp(48px, 4.8vw, 82px);
+  line-height: 0.96;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.portal-text-v3 .ar-v3-statement-heading {
+  font-size: clamp(44px, 4.4vw, 76px);
+  line-height: 0.98;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+/* Phone pass (375x667, 360x800, 390x844) — strictly scoped to .arena-root.portal-text-v3 */
+@media (max-width: 767px) {
+  .arena-root.portal-text-v3 {
+    --ar-v3-safe-top: calc(var(--ar-nav-h) + 20px + env(safe-area-inset-top, 0px));
+    --ar-v3-safe-bottom: calc(var(--ar-footer-h) + 24px + env(safe-area-inset-bottom, 0px));
+  }
+  .portal-text-v3 .ar-v3-statement-figure {
+    font-size: clamp(38px, 11vw, 52px);
+  }
+  .portal-text-v3 .ar-v3-statement-heading {
+    font-size: clamp(30px, 8.4vw, 44px);
+  }
+  .portal-text-v3 .ar-v3-stat {
+    font-size: clamp(19px, 5vw, 24px);
+  }
+  .portal-text-v3 .ar-v3-caption {
+    font-size: 14px;
+  }
+  /* Prevent radial scrim bleed from forcing horizontal scroll on 360-390px screens */
+  .portal-text-v3 .ar-v3-scrim-wrap {
+    overflow: visible;
+  }
+  .portal-text-v3 .ar-v3-scrim-bg {
+    inset: -12% -6%;
+  }
+}
+
+
+/* Robo Soccer Cinema Safe-Height Scale (flawless from 1366x640 laptop to 1920x1080) */
+.portal-text-v3 .ar-rs-stage {
+  padding-top: calc(var(--ar-nav-h) + 22px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--ar-footer-h) + 22px + env(safe-area-inset-bottom, 0px));
+}
+
+.portal-text-v3 .ar-rs-hero-title {
+  font-size: clamp(46px, 5.8vw, 96px);
+  line-height: 0.92;
+  letter-spacing: 0.025em;
+  color: var(--ar-bone);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.portal-text-v3 .ar-rs-chapter-title {
+  font-size: clamp(32px, 3.2vw, 54px);
+  line-height: 1.00;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: var(--ar-bone);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.portal-text-v3 .ar-rs-spec-num {
+  font-size: clamp(26px, 2.3vw, 38px);
+  line-height: 1.04;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-rs-hero-title {
+    font-size: clamp(36px, 10.5vw, 54px);
+    white-space: normal;
+  }
+  .portal-text-v3 .ar-rs-chapter-title {
+    font-size: clamp(28px, 7.6vw, 38px);
+  }
+}
+
+
+/* Robo Soccer Championship Broadcast Polish (Zero backdrop-blur, crisp edge-to-edge cinema) */
+.portal-text-v3 .ar-rs-pill {
+  background: rgba(5, 5, 5, 0.72);
+  border: 1px solid rgba(56, 189, 248, 0.42);
+}
+
+.portal-text-v3 .ar-rs-plate {
+  background: linear-gradient(180deg, rgba(8, 12, 18, 0.80) 0%, rgba(5, 5, 5, 0.86) 100%);
+  border: 1px solid rgba(243, 239, 230, 0.14);
+  border-top: 2px solid var(--ar-accent);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.52);
+}
+
+.portal-text-v3 .ar-rs-tile {
+  background: rgba(243, 239, 230, 0.04);
+  border: 1px solid rgba(243, 239, 230, 0.12);
+  border-left: 2px solid var(--ar-accent);
+}
+
+.portal-text-v3 .ar-rs-contact-chip {
+  background: rgba(243, 239, 230, 0.05);
+  border: 1px solid rgba(243, 239, 230, 0.16);
+}
+
+.portal-text-v3 .ar-rs-bottom-feather {
+  background: linear-gradient(
+    to top,
+    rgba(5, 5, 5, 0.84) 0%,
+    rgba(5, 5, 5, 0.56) 54%,
+    rgba(5, 5, 5, 0) 100%
+  );
+}
+
+.portal-text-v3 .ar-rs-hero-display {
+  font-size: clamp(54px, 6.8vw, 114px);
+  line-height: 0.88;
+  letter-spacing: 0.025em;
+  color: #F3EFE6;
+  text-shadow:
+    0 4px 18px rgba(0, 0, 0, 0.92),
+    0 0 36px rgba(56, 189, 248, 0.24);
+}
+
+.portal-text-v3 .ar-rs-cinema-figure {
+  font-size: clamp(56px, 6.2vw, 108px);
+  line-height: 0.90;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: #F3EFE6;
+  text-shadow:
+    0 4px 20px rgba(0, 0, 0, 0.92),
+    0 0 32px rgba(56, 189, 248, 0.28);
+}
+
+.portal-text-v3 .ar-rs-watermark {
+  font-size: 64px;
+  line-height: 1;
+  color: rgba(56, 189, 248, 0.14);
+}
+
+.portal-text-v3 .ar-rs-btn-primary {
+  background: #F3EFE6;
+  color: #050505;
+  text-shadow: none;
+  transition: background-color 180ms ease, transform 180ms ease;
+}
+.portal-text-v3 .ar-rs-btn-primary:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.portal-text-v3 .ar-rs-btn-ghost {
+  background: rgba(5, 5, 5, 0.62);
+  border: 1px solid rgba(243, 239, 230, 0.40);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.portal-text-v3 .ar-rs-btn-ghost:hover {
+  border-color: var(--ar-accent);
+  background: rgba(5, 5, 5, 0.80);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-rs-hero-display {
+    font-size: clamp(38px, 11vw, 56px);
+    white-space: normal;
+  }
+  .portal-text-v3 .ar-rs-cinema-figure {
+    font-size: clamp(40px, 12vw, 60px);
+  }
+}
+
+
+/* Frameless directional left feather for Robo Soccer Ch02 (keeps right 60% 100% open!) */
+.portal-text-v3 .ar-rs-left-feather {
+  background: linear-gradient(
+    90deg,
+    rgba(5, 5, 5, 0.78) 0%,
+    rgba(5, 5, 5, 0.56) 36%,
+    rgba(5, 5, 5, 0.16) 54%,
+    rgba(5, 5, 5, 0) 68%
+  );
+}
+
+
+/* Seamless full-bleed Ch05 finale feather (extends all the way to bottom: 0, zero floating seam!) */
+.portal-text-v3 .ar-rs-finale-bg {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(5, 5, 5, 0.72) 0%,
+      rgba(5, 5, 5, 0.42) 18%,
+      rgba(5, 5, 5, 0) 34%
+    ),
+    linear-gradient(
+      to top,
+      rgba(5, 5, 5, 0.96) 0%,
+      rgba(5, 5, 5, 0.88) 28%,
+      rgba(5, 5, 5, 0.56) 44%,
+      rgba(5, 5, 5, 0) 60%
+    );
+}
+
+.portal-text-v3 .ar-rs-finale-title {
+  font-size: clamp(30px, 3.2vw, 52px);
+  line-height: 1.00;
+  letter-spacing: 0.02em;
+  text-wrap: balance;
+  color: #F3EFE6;
+  text-shadow:
+    0 3px 14px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(0, 0, 0, 0.80);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-rs-finale-title {
+    font-size: clamp(26px, 7.6vw, 38px);
+  }
+}
+
+
+/* Robo Race (Mech Velocity) — Minimalist Carbon & Platinum Motorsport Editorial */
+.portal-text-v3 .ar-f1-light-clean {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #DC2626;
+  box-shadow: 0 0 8px rgba(220, 38, 38, 0.75);
+}
+
+.portal-text-v3 .ar-rr-eyebrow {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #D8DCE4;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
+}
+
+.portal-text-v3 .ar-rr-micro-label {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(216, 220, 228, 0.68);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.portal-text-v3 .ar-rr-subtitle {
+  font-size: 14px;
+  line-height: 1.4;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(245, 243, 238, 0.88);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.90);
+}
+
+.portal-text-v3 .ar-rr-readout {
+  font-size: clamp(20px, 1.7vw, 28px);
+  line-height: 1.08;
+  white-space: nowrap;
+  color: #F5F3EE;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.85);
+}
+
+.portal-text-v3 .ar-rr-list {
+  font-size: 15.5px;
+  line-height: 1.46;
+  max-width: 54ch;
+  color: rgba(245, 243, 238, 0.90);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.88);
+}
+
+.portal-text-v3 .ar-rr-muted {
+  font-size: 13.5px;
+  line-height: 1.42;
+  color: rgba(216, 220, 228, 0.72);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+}
+
+.portal-text-v3 .ar-rr-hero-display {
+  font-size: clamp(50px, 6.4vw, 112px);
+  line-height: 0.88;
+  letter-spacing: 0.03em;
+  color: #F5F3EE;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.92);
+}
+
+.portal-text-v3 .ar-rr-cinema-figure {
+  font-size: clamp(52px, 5.8vw, 102px);
+  line-height: 0.90;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  color: #F5F3EE;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.92);
+}
+
+.portal-text-v3 .ar-rr-btn-ghost {
+  background: rgba(5, 5, 5, 0.50);
+  border: 1px solid rgba(245, 243, 238, 0.30);
+  color: #F5F3EE;
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.portal-text-v3 .ar-rr-btn-ghost:hover {
+  border-color: #F5F3EE;
+  background: rgba(5, 5, 5, 0.75);
+}
+
+.portal-text-v3 .ar-rr-bottom-feather {
+  background: linear-gradient(
+    to top,
+    rgba(5, 5, 5, 0.92) 0%,
+    rgba(5, 5, 5, 0.68) 52%,
+    rgba(5, 5, 5, 0) 100%
+  );
+}
+
+.portal-text-v3 .ar-rr-left-feather {
+  background: linear-gradient(
+    90deg,
+    rgba(5, 5, 5, 0.88) 0%,
+    rgba(5, 5, 5, 0.62) 38%,
+    rgba(5, 5, 5, 0) 62%
+  );
+}
+
+.portal-text-v3 .ar-rr-right-feather {
+  background: linear-gradient(
+    270deg,
+    rgba(5, 5, 5, 0.86) 0%,
+    rgba(5, 5, 5, 0.58) 42%,
+    rgba(5, 5, 5, 0) 68%
+  );
+}
+
+.portal-text-v3 .ar-rr-finale-bg {
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(5, 5, 5, 0.70) 0%,
+      rgba(5, 5, 5, 0) 28%
+    ),
+    linear-gradient(
+      to top,
+      rgba(5, 5, 5, 0.96) 0%,
+      rgba(5, 5, 5, 0.86) 30%,
+      rgba(5, 5, 5, 0.42) 45%,
+      rgba(5, 5, 5, 0) 58%
+    );
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-rr-hero-display {
+    font-size: clamp(36px, 10.5vw, 54px);
+    white-space: normal;
+  }
+  .portal-text-v3 .ar-rr-cinema-figure {
+    font-size: clamp(38px, 11.5vw, 58px);
+  }
+}
+
+
+/* Robo Race GEN4 Liquid-Chrome & Electric Crimson Accents */
+.portal-text-v3 .ar-rr-badge {
+  background: rgba(5, 5, 5, 0.72);
+  border: 1px solid rgba(226, 232, 240, 0.18);
+  border-left: 2px solid #EF233C;
+}
+
+.portal-text-v3 .ar-rr-chrome-title {
+  font-size: clamp(54px, 6.8vw, 118px);
+  line-height: 0.86;
+  letter-spacing: 0.03em;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F3EFE6 55%, #94A3B8 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.92));
+}
+
+.portal-text-v3 .ar-rr-btn-crimson {
+  background: #F6F4EF;
+  color: #050505;
+  border-left: 4px solid #EF233C;
+  text-shadow: none;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.portal-text-v3 .ar-rr-btn-crimson:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 28px rgba(239, 35, 60, 0.28);
+}
+
+@media (max-width: 767px) {
+  .portal-text-v3 .ar-rr-chrome-title {
+    font-size: clamp(38px, 11vw, 56px);
+    white-space: normal;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arena-root *,
+  .arena-root *::before,
+  .arena-root *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

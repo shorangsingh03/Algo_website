@@ -51,6 +51,8 @@ export class PortalAudioController {
   private playing = false
   private pausedByVisibility = false
   private fadeTimer = 0
+  private fadeDelayTimer = 0
+  private fadeDoneTimer = 0
   private baseMusicGain = 0.28
   private scrollBoost = 0
   private boostRaf = 0
@@ -244,11 +246,23 @@ export class PortalAudioController {
     this.musicDuckGain.gain.linearRampToValueAtTime(1.0, now + 0.04 + holdSec + 0.38)
   }
 
-  private setMusicLevel(target: number, durationMs = 600, delayMs = 0, onDone?: () => void) {
+  private clearFadeTimers() {
     if (this.fadeTimer) {
       window.clearInterval(this.fadeTimer)
       this.fadeTimer = 0
     }
+    if (this.fadeDelayTimer) {
+      window.clearTimeout(this.fadeDelayTimer)
+      this.fadeDelayTimer = 0
+    }
+    if (this.fadeDoneTimer) {
+      window.clearTimeout(this.fadeDoneTimer)
+      this.fadeDoneTimer = 0
+    }
+  }
+
+  private setMusicLevel(target: number, durationMs = 600, delayMs = 0, onDone?: () => void) {
+    this.clearFadeTimers()
     const clampedTarget = Math.max(0, Math.min(0.4, target))
 
     if (this.ctx && this.musicGain && this.mediaSource) {
@@ -259,7 +273,10 @@ export class PortalAudioController {
       this.musicGain.gain.setValueAtTime(this.musicGain.gain.value, startAt)
       this.musicGain.gain.linearRampToValueAtTime(clampedTarget, endAt)
       if (onDone) {
-        window.setTimeout(onDone, delayMs + durationMs + 20)
+        this.fadeDoneTimer = window.setTimeout(() => {
+          this.fadeDoneTimer = 0
+          onDone()
+        }, delayMs + durationMs + 20)
       }
       return
     }
@@ -270,6 +287,7 @@ export class PortalAudioController {
       return
     }
     const begin = () => {
+      this.fadeDelayTimer = 0
       const start = el.volume
       const steps = Math.max(1, Math.round(durationMs / 28))
       let step = 0
@@ -284,7 +302,7 @@ export class PortalAudioController {
         }
       }, 28)
     }
-    if (delayMs > 0) window.setTimeout(begin, delayMs)
+    if (delayMs > 0) this.fadeDelayTimer = window.setTimeout(begin, delayMs)
     else begin()
   }
 
@@ -602,6 +620,7 @@ export class PortalAudioController {
   }
 
   async play(withIgnition = false): Promise<boolean> {
+    this.clearFadeTimers()
     const el = this.ensureAudio()
     this.attachMediaToBus(el)
     if (withIgnition) this.playIgnition()
@@ -636,7 +655,7 @@ export class PortalAudioController {
     }
     this.notify()
     this.setMusicLevel(0, 280, 0, () => {
-      this.audio?.pause()
+      if (!this.playing) this.audio?.pause()
     })
   }
 
@@ -650,9 +669,8 @@ export class PortalAudioController {
       document.removeEventListener("visibilitychange", this.visHandler)
       this.visHandler = null
     }
-    if (this.fadeTimer) window.clearInterval(this.fadeTimer)
+    this.clearFadeTimers()
     if (this.boostRaf) cancelAnimationFrame(this.boostRaf)
-    this.fadeTimer = 0
     this.boostRaf = 0
     if (this.audio) {
       this.audio.pause()

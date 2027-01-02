@@ -1,4 +1,4 @@
-// SINGLE SOURCE OF TRUTH — CODE-A-THON (ARENA 02 · ALGORHYTHM 2027)
+// SINGLE SOURCE OF TRUTH — CODE-A-THON (ARENA 05 · ALGORHYTHM 2027)
 // All numbers, dates, 6 domains, 3-stage format, rules, waitlist, and 2027 contacts live here.
 
 export interface CodethonChapterDef {
@@ -105,8 +105,8 @@ export const CODETHON_CHAPTERS: CodethonChapterDef[] = [
 
 export const CODETHON_CONTENT = {
   slug: "codethon",
-  arenaNumber: "02",
-  code: "ARENA 02 · 8-HOUR INDUSTRIAL HACKATHON",
+  arenaNumber: "05",
+  code: "ARENA 05 · 8-HOUR INDUSTRIAL HACKATHON",
   title: "CODE-A-THON",
   motto: "Creative Logic · Rapid Coding · Real-World Impact",
   tagline: "Beyond Code, Into Creation",

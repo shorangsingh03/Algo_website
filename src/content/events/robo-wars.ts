@@ -340,10 +340,11 @@ export const ROBO_WARS_CONTENT = {
   ],
   /** Sibling arenas for the flagged cross-portal strip (hidden until routes exist) */
   siblingPortals: [
-    { number: "01", slug: "line-follower", name: "Line Follower", path: "/events/line-follower", available: false },
-    { number: "02", slug: "robo-sumo", name: "Robo Sumo", path: "/events/robo-sumo", available: false },
-    { number: "03", slug: "robo-soccer", name: "Robo Soccer", path: "/events/robo-soccer", available: false },
-    { number: "02", slug: "codethon", name: "Code-A-Thon", path: "/events/codethon", available: true },
+    { number: "01", slug: "line-follower", name: "Line Follower", path: "/events/line-follower", available: true },
+    { number: "02", slug: "robo-sumo", name: "Robo Sumo", path: "/events/robo-sumo", available: true },
+    { number: "03", slug: "robo-soccer", name: "Robo Soccer", path: "/events/robo-soccer", available: true },
+    { number: "05", slug: "codethon", name: "Code-A-Thon", path: "/events/codethon", available: true },
+    { number: "06", slug: "robo-race", name: "Robo Race", path: "/events/robo-race", available: true },
   ] as CrossPortalLink[],
   /** Intentionally empty until verified coordinator names & numbers are added */
   contacts: [] as Array<{ role: string; name: string; phone: string }>,

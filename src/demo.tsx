@@ -2,14 +2,19 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } fro
 import { SiteExperienceProvider, useSiteExperience } from "@/lib/factionContext"
 import { spaceAudio } from "@/lib/audio"
 import { getPortalConfig } from "@/config/portals"
-import { consumeInAppPortalEntry, getPortalSlugFromPath, isAdminPath } from "@/lib/router"
-import FrameBackdrop from "@/components/site/FrameBackdrop"
-import SiteLoader from "@/components/site/SiteLoader"
+import { getSharedArenaByPath } from "@/content/events/sharedArenas"
+import { consumeInAppPortalEntry, getPortalSlugFromPath, isAdminPath, navigateTo } from "@/lib/router"
 
+const loadFrameBackdrop = () => import("@/components/site/FrameBackdrop")
+const loadSiteLoader = () => import("@/components/site/SiteLoader")
 const loadSiteExperience = () => import("@/components/site/SiteExperience")
+
+const FrameBackdrop = lazy(loadFrameBackdrop)
+const SiteLoader = lazy(loadSiteLoader)
 const SiteExperience = lazy(loadSiteExperience)
 const EventPortalPage = lazy(() => import("@/components/portal/EventPortalPage"))
 const CodethonPortalPage = lazy(() => import("@/components/portal/codethon/CodethonPortalPage"))
+const SharedArenaPortalPage = lazy(() => import("@/components/portal/arena/SharedArenaPortalPage"))
 const AdminDashboard = lazy(() => import("@/components/admin/AdminDashboard"))
 
 interface DemoProps {
@@ -63,9 +68,9 @@ function SiteShell({
     spaceAudio.setLiteMode(liteMode)
   }, [liteMode])
 
+  const cleanPath = pathname.replace(/\/+$/, "").toLowerCase() || "/"
   const adminRoute = isAdminPath(pathname)
   const portalSlug = adminRoute ? null : getPortalSlugFromPath(pathname)
-  const cleanPath = pathname.replace(/\/+$/, "").toLowerCase()
   const isCodethonRoute =
     !adminRoute &&
     (portalSlug === "codethon" ||
@@ -74,17 +79,33 @@ function SiteShell({
       cleanPath === "/events/codethon" ||
       cleanPath === "/events/code-a-thon" ||
       cleanPath === "/events/codeathon")
-  const activePortal = adminRoute || isCodethonRoute ? null : getPortalConfig(portalSlug)
+  const activeSharedArena = adminRoute || isCodethonRoute ? null : getSharedArenaByPath(pathname)
+  const activePortal = adminRoute || isCodethonRoute || activeSharedArena ? null : getPortalConfig(portalSlug)
+  const isHomeRoute = cleanPath === "/" || cleanPath === "/index.html"
+  const isNotFoundRoute =
+    !isHomeRoute && !adminRoute && !isCodethonRoute && !activeSharedArena && !activePortal
+
+  // Pause main-site audio cleanly whenever navigating to admin, portals, or 404
+  useEffect(() => {
+    if (adminRoute || activePortal || isCodethonRoute || activeSharedArena || isNotFoundRoute) {
+      let mainPlaying = false
+      const unsub = spaceAudio.subscribeStatus(({ playing }) => {
+        mainPlaying = playing
+      })
+      unsub()
+      if (mainPlaying) spaceAudio.pause()
+    }
+  }, [adminRoute, activePortal, isCodethonRoute, activeSharedArena, isNotFoundRoute])
 
   useLayoutEffect(() => {
-    if (adminRoute || activePortal || isCodethonRoute) {
+    if (adminRoute || activePortal || isCodethonRoute || activeSharedArena || isNotFoundRoute) {
       document.getElementById("boot-loader")?.remove()
       document.documentElement.style.overflow = ""
       if (ignited) {
         setSkipLoaderOnReturn(true)
       }
     }
-  }, [adminRoute, activePortal, isCodethonRoute, ignited])
+  }, [adminRoute, activePortal, isCodethonRoute, activeSharedArena, isNotFoundRoute, ignited])
 
   const handleIgnite = useCallback(
     (withAudio: boolean) => {
@@ -128,6 +149,24 @@ function SiteShell({
     )
   }
 
+  if (activeSharedArena) {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex min-h-screen w-full items-center justify-center bg-[#050505] font-mono-hud text-xs uppercase tracking-[0.24em] text-stellar">
+            Entering {activeSharedArena.title} Arena...
+          </div>
+        }
+      >
+        <SharedArenaPortalPage
+          key={activeSharedArena.slug}
+          arena={activeSharedArena}
+          autoEnter={portalAutoEnter}
+        />
+      </Suspense>
+    )
+  }
+
   if (activePortal) {
     return (
       <Suspense
@@ -137,14 +176,39 @@ function SiteShell({
           </div>
         }
       >
-        <EventPortalPage portal={activePortal} autoEnter={portalAutoEnter} />
+        <EventPortalPage key={activePortal.slug} portal={activePortal} autoEnter={portalAutoEnter} />
       </Suspense>
+    )
+  }
+
+  if (isNotFoundRoute) {
+    return (
+      <main className="flex min-h-screen w-full flex-col items-center justify-center bg-[#050505] px-6 text-center text-starlight">
+        <span className="font-mono-hud text-xs uppercase tracking-[0.24em] text-stellar">
+          SIGNAL LOST · 404
+        </span>
+        <h1 className="font-wordmark mt-3 text-4xl font-bold uppercase tracking-[0.06em] text-white sm:text-5xl">
+          Sector Not Found
+        </h1>
+        <p className="font-body mt-3 max-w-md text-[16px] leading-relaxed text-starlight/75">
+          The coordinates <code className="font-tabular text-stellar">{pathname}</code> do not match an active ALGORHYTHM 2027 arena.
+        </p>
+        <button
+          type="button"
+          onClick={() => navigateTo("/")}
+          className="font-mono-hud mt-7 inline-flex min-h-[48px] items-center gap-2 bg-[#F3EFE6] px-7 text-xs font-semibold uppercase tracking-[0.18em] text-[#050505] transition hover:bg-white"
+        >
+          Return to Orbit
+        </button>
+      </main>
     )
   }
 
   return (
     <main id="top" className="relative min-h-screen w-full bg-[#050505] text-starlight">
-      <FrameBackdrop ignited={ignited} />
+      <Suspense fallback={null}>
+        <FrameBackdrop ignited={ignited} />
+      </Suspense>
 
       {ignited && (
         <Suspense fallback={null}>
@@ -152,7 +216,11 @@ function SiteShell({
         </Suspense>
       )}
 
-      {!skipLoaderOnReturn && <SiteLoader onIgnite={handleIgnite} />}
+      {!skipLoaderOnReturn && (
+        <Suspense fallback={null}>
+          <SiteLoader onIgnite={handleIgnite} />
+        </Suspense>
+      )}
     </main>
   )
 }

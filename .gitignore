@@ -25,3 +25,12 @@ bgm/
 !.vscode/extensions.json
 .DS_Store
 Thumbs.db
+.env
+.env.local
+.env.*.local
+fix-targets.txt
+claude-upload/
+pack-for-claude.ps1
+CLAUDE_*.txt
+*.zip
+_backup_*/

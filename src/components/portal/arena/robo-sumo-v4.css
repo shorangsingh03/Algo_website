@@ -1,0 +1,260 @@
+/* ============================================================================
+   ROBO_SUMO_TEXT_V4 — Strictly scoped to .sm-v4-root (zero bleed elsewhere)
+   ============================================================================ */
+
+.sm-v4-root {
+  padding-top: calc(var(--ar-nav-h, 54px) + 32px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(var(--ar-footer-h, 46px) + 32px + env(safe-area-inset-bottom, 0px));
+  overflow-x: hidden;
+}
+
+.sm-v4-root .sm-v4-scrim {
+  position: relative;
+}
+
+.sm-v4-root .sm-v4-scrim-bg {
+  position: absolute;
+  inset: -15%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.sm-v4-root .sm-v4-scrim-inner {
+  position: relative;
+  z-index: 1;
+}
+
+.sm-v4-root .sm-v4-tabular {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+.sm-v4-root .sm-v4-shadow {
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-eyebrow {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.20em;
+  text-transform: uppercase;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-label {
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #E8E4DC;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-hero-title {
+  font-size: clamp(50px, 6.2vw, 108px);
+  line-height: 0.88;
+  letter-spacing: 0.03em;
+  color: #F3EFE6;
+  text-shadow:
+    0 0 24px rgba(0, 0, 0, 0.65),
+    0 0 34px rgba(249, 115, 22, 0.22);
+}
+
+.sm-v4-root .sm-v4-chapter-title {
+  font-size: clamp(30px, 3.2vw, 54px);
+  line-height: 1.02;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-subtitle {
+  font-size: 15px;
+  line-height: 1.35;
+  letter-spacing: 0.10em;
+  text-transform: uppercase;
+  color: #E8E4DC;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-ticker-label {
+  font-size: 12px;
+  line-height: 1.25;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #DEDAD1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-ticker-val {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-spec-val {
+  font-size: clamp(22px, 1.9vw, 32px);
+  line-height: 1.06;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #F3EFE6;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-tab-btn {
+  font-size: 13px;
+  line-height: 1.25;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-body {
+  font-size: 16px;
+  line-height: 1.44;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-score-num {
+  font-size: clamp(26px, 2.2vw, 36px);
+  line-height: 1.00;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #F97316;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-ch4-figure {
+  font-size: clamp(46px, 5.2vw, 92px);
+  line-height: 0.92;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: #F3EFE6;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  text-shadow:
+    0 0 24px rgba(0, 0, 0, 0.65),
+    0 0 32px rgba(249, 115, 22, 0.24);
+}
+
+.sm-v4-root .sm-v4-ch4-tag {
+  font-size: 13px;
+  line-height: 1.3;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  white-space: nowrap;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-ch4-list {
+  font-size: 17px;
+  line-height: 1.42;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-contact {
+  font-size: 17px;
+  line-height: 1.35;
+  color: #F3EFE6;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+}
+
+.sm-v4-root .sm-v4-pill {
+  background: rgba(5, 5, 5, 0.66);
+  border: 1px solid rgba(249, 115, 22, 0.30);
+  border-left: 2px solid #F97316;
+}
+
+.sm-v4-root .sm-v4-ember-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: #F97316;
+  box-shadow: 0 0 10px rgba(249, 115, 22, 0.85);
+}
+
+.sm-v4-root .sm-v4-btn-primary {
+  background: #F3EFE6;
+  color: #050505;
+  border-left: 4px solid #F97316;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 700;
+  text-shadow: none;
+  transition: background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+.sm-v4-root .sm-v4-btn-primary:hover {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 26px rgba(249, 115, 22, 0.28);
+}
+
+.sm-v4-root .sm-v4-btn-ghost {
+  background: rgba(5, 5, 5, 0.64);
+  border: 1px solid rgba(243, 239, 230, 0.36);
+  color: #F3EFE6;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  text-shadow: 0 0 24px rgba(0, 0, 0, 0.65);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+.sm-v4-root .sm-v4-btn-ghost:hover {
+  border-color: #F97316;
+  background: rgba(5, 5, 5, 0.82);
+}
+
+@media (min-width: 1024px) and (max-height: 800px) {
+  .sm-v4-root .sm-v4-hero-title {
+    font-size: clamp(46px, 5.4vw, 84px);
+  }
+  .sm-v4-root .sm-v4-chapter-title {
+    font-size: clamp(28px, 2.8vw, 44px);
+  }
+  .sm-v4-root .sm-v4-ch4-figure {
+    font-size: clamp(44px, 4.6vw, 72px);
+  }
+}
+
+@media (max-width: 767px) {
+  .sm-v4-root {
+    padding-top: calc(var(--ar-nav-h, 54px) + 20px + env(safe-area-inset-top, 0px));
+    padding-bottom: calc(var(--ar-footer-h, 46px) + 24px + env(safe-area-inset-bottom, 0px));
+  }
+  .sm-v4-root .sm-v4-scrim-bg {
+    inset: -12% -6%;
+  }
+  .sm-v4-root .sm-v4-hero-title {
+    font-size: clamp(36px, 10.2vw, 52px);
+    white-space: normal;
+  }
+  .sm-v4-root .sm-v4-chapter-title {
+    font-size: clamp(26px, 7.2vw, 36px);
+  }
+  .sm-v4-root .sm-v4-ticker-val {
+    font-size: 15px;
+  }
+  .sm-v4-root .sm-v4-ch4-figure {
+    font-size: clamp(38px, 10.5vw, 54px);
+  }
+  .sm-v4-root .sm-v4-ch4-list,
+  .sm-v4-root .sm-v4-contact {
+    font-size: 16px;
+  }
+}

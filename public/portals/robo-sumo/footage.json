@@ -1,0 +1,150 @@
+{
+  "_readme": "Robo Sumo (STEEL STRIKER - Arena 02) frame-verified 100% pure-robot, zero-human-face, zero-sponsor-brand, zero-WRB-logo 30fps edit from videoplayback (10).mp4 (Real Steel 4K).",
+  "slug": "robo-sumo",
+  "version": "v2",
+  "outputBase": "/portals/robo-sumo",
+  "fps": 30,
+  "heroIntroSeconds": 2.6,
+  "sharedGrade": {
+    "ffmpegFilter": "curves=all='0/0 0.14/0.10 0.50/0.54 0.84/0.91 1/1',eq=contrast=1.08:saturation=1.08:gamma=1.00,unsharp=5:5:0.35:3:3:0.0"
+  },
+  "exports": {
+    "desktop": {
+      "width": 1280,
+      "height": 720,
+      "quality": 82
+    },
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "quality": 76
+    },
+    "lite": {
+      "width": 540,
+      "height": 960,
+      "quality": 72
+    }
+  },
+  "chapters": [
+    {
+      "id": "sm-01a-zeus-hydraulics",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "Hook - Black Steel Titan Hydraulics Ignite",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:00:22.00",
+      "out": "00:00:25.45",
+      "slowFactor": 1.0,
+      "zoom": 1.06,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.45,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.08"
+    },
+    {
+      "id": "sm-01b-zeus-towering",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "The Dohyo - Towering Black Armored Chassis",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:00:46.00",
+      "out": "00:00:47.70",
+      "slowFactor": 1.45,
+      "zoom": 1.08,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.44,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.06"
+    },
+    {
+      "id": "sm-02-steel-gauntlet-rise",
+      "chapterId": "specs",
+      "number": "02",
+      "name": "Chassis & Power - Scarred Steel Frame & Optics",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:00:51.10",
+      "out": "00:00:53.45",
+      "slowFactor": 1.25,
+      "zoom": 1.06,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.48,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.06"
+    },
+    {
+      "id": "sm-03-backlit-steel-clash",
+      "chapterId": "rules",
+      "number": "03",
+      "name": "Scoring & Rules - Backlit Steel-On-Steel Impact",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:01:36.20",
+      "out": "00:01:40.35",
+      "slowFactor": 1.0,
+      "zoom": 1.06,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.10:saturation=1.06"
+    },
+    {
+      "id": "sm-04-titan-corner-push",
+      "chapterId": "velocity",
+      "number": "04",
+      "name": "Raw Torque - Heavy Titan Ring-Corner Drive",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:02:12.10",
+      "out": "00:02:14.25",
+      "slowFactor": 1.35,
+      "zoom": 1.14,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.34,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.06"
+    },
+    {
+      "id": "sm-05-dual-optics-standoff",
+      "chapterId": "entry",
+      "number": "05",
+      "name": "Entry - Glowing Blue & Green Steel Standoff",
+      "sourceClip": "sumo_real_steel.mp4",
+      "in": "00:01:53.20",
+      "out": "00:01:55.35",
+      "slowFactor": 1.45,
+      "zoom": 1.06,
+      "xfade": "none",
+      "xfadeDuration": 0.0,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.44,
+      "gradeTweak": "eq=contrast=1.08:saturation=1.08"
+    }
+  ]
+}

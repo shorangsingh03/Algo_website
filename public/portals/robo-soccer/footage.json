@@ -1,0 +1,170 @@
+{
+  "_readme": "Robo Soccer zero-grain cinema edit: true alpha `fade` crossfades (zero FFmpeg stipple-dissolve noise!), frame-accurate chapter cuts, crisp high-contrast grade, extended 5.7s stadium finale.",
+  "slug": "robo-soccer",
+  "version": "v2",
+  "outputBase": "/portals/robo-soccer",
+  "fps": 20,
+  "heroIntroSeconds": 2.38,
+  "sharedGrade": {
+    "ffmpegFilter": "curves=all='0/0 0.14/0.09 0.50/0.52 0.82/0.89 1/1',eq=contrast=1.12:saturation=1.14:gamma=1.00,unsharp=5:5:0.35:3:3:0.0"
+  },
+  "exports": {
+    "desktop": {
+      "width": 1280,
+      "height": 720,
+      "quality": 82
+    },
+    "portrait": {
+      "width": 720,
+      "height": 1280,
+      "quality": 76
+    },
+    "lite": {
+      "width": 540,
+      "height": 960,
+      "quality": 72
+    }
+  },
+  "chapters": [
+    {
+      "id": "rs-01a-hangar-hook",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "Hook - Hangar Launch Doors",
+      "sourceClip": "rs_01_starbase.mp4",
+      "in": "00:01:21.45",
+      "out": "00:01:23.35",
+      "slowFactor": 1.25,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.04:saturation=1.06"
+    },
+    {
+      "id": "rs-01b-stadium-pitch",
+      "chapterId": "overview",
+      "number": "01",
+      "name": "The Pitch - Floodlit Stadium Reveal",
+      "sourceClip": "rs_02_arena_duel.mp4",
+      "in": "00:00:06.20",
+      "out": "00:00:07.65",
+      "slowFactor": 1.6,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.05:saturation=1.08"
+    },
+    {
+      "id": "rs-02-chassis-bay",
+      "chapterId": "specs",
+      "number": "02",
+      "name": "Machine Specs - Robotic Assembly Bay",
+      "sourceClip": "rs_01_starbase.mp4",
+      "in": "00:00:16.50",
+      "out": "00:00:19.00",
+      "slowFactor": 1.2,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.55,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.04:saturation=1.06"
+    },
+    {
+      "id": "rs-03-steady-roll",
+      "chapterId": "rules",
+      "number": "03",
+      "name": "Match Rules - Blue Chassis Headlights",
+      "sourceClip": "rs_02_arena_duel.mp4",
+      "in": "00:00:09.80",
+      "out": "00:00:11.80",
+      "slowFactor": 1.4,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.35,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.48,
+      "gradeTweak": "eq=contrast=1.05:saturation=1.08"
+    },
+    {
+      "id": "rs-04-ball-charge",
+      "chapterId": "velocity",
+      "number": "04",
+      "name": "Kickoff Intensity - Metallic Ball Charge",
+      "sourceClip": "rs_02_arena_duel.mp4",
+      "in": "00:00:14.00",
+      "out": "00:00:16.30",
+      "slowFactor": 1.25,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.4,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.05:saturation=1.10"
+    },
+    {
+      "id": "rs-05a-night-stadium",
+      "chapterId": "entry",
+      "number": "05",
+      "name": "Entry - Floodlit Night Stadium Bowl",
+      "sourceClip": "rs_02_arena_duel.mp4",
+      "in": "00:01:02.20",
+      "out": "00:01:04.20",
+      "slowFactor": 1.35,
+      "zoom": 1.04,
+      "xfade": "fade",
+      "xfadeDuration": 0.45,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.48,
+      "gradeTweak": "eq=contrast=1.05:saturation=1.08"
+    },
+    {
+      "id": "rs-05b-hangar-finale",
+      "chapterId": "entry",
+      "number": "05",
+      "name": "Entry - Orbital Stadium Viewport",
+      "sourceClip": "rs_01_starbase.mp4",
+      "in": "00:01:23.80",
+      "out": "00:01:26.20",
+      "slowFactor": 1.45,
+      "zoom": 1.04,
+      "xfade": "none",
+      "xfadeDuration": 0.0,
+      "focusX": {
+        "desktop": 0.5,
+        "portrait": 0.5,
+        "lite": 0.5
+      },
+      "focusY": 0.5,
+      "gradeTweak": "eq=contrast=1.05:saturation=1.08"
+    }
+  ]
+}

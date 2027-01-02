@@ -1,0 +1,34 @@
+{
+    "chapterRanges":  {
+                          "specs":  {
+                                        "startFrame":  80,
+                                        "endFrame":  132
+                                    },
+                          "velocity":  {
+                                           "startFrame":  182,
+                                           "endFrame":  231
+                                       },
+                          "entry":  {
+                                        "startFrame":  232,
+                                        "endFrame":  346
+                                    },
+                          "rules":  {
+                                        "startFrame":  133,
+                                        "endFrame":  181
+                                    },
+                          "overview":  {
+                                           "startFrame":  0,
+                                           "endFrame":  79
+                                       }
+                      },
+    "slug":  "robo-soccer",
+    "sharedGrade":  "curves=all=\u00270/0 0.14/0.09 0.50/0.52 0.82/0.89 1/1\u0027,eq=contrast=1.12:saturation=1.14:gamma=1.00,unsharp=5:5:0.35:3:3:0.0",
+    "version":  "v2",
+    "heroIntroEndFrame":  48,
+    "fps":  20,
+    "litePath":  "/portals/robo-soccer/v2/lite/frame_",
+    "generatedAt":  "2026-12-30T14:29:54.1529215+05:30",
+    "frameCount":  347,
+    "portraitPath":  "/portals/robo-soccer/v2/portrait/frame_",
+    "desktopPath":  "/portals/robo-soccer/v2/desktop/frame_"
+}

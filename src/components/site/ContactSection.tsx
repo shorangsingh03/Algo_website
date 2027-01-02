@@ -63,7 +63,7 @@ export function ContactSection() {
                 spaceAudio.onUi("tick")
                 openPassModal()
               }}
-              className="cinema-link font-mono-hud min-h-[42px] text-[11px] uppercase tracking-[0.18em]"
+              className="cinema-link font-mono-hud min-h-[44px] text-[11px] uppercase tracking-[0.18em]"
             >
               <Ticket className="h-3.5 w-3.5 text-stellar" />
               <span>Generate Crew Boarding Pass</span>
@@ -73,7 +73,7 @@ export function ContactSection() {
           <div className="reveal-body font-mono-hud cinema-legible mt-9 flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-[11px] uppercase tracking-[0.14em] text-starlight/85">
             <a
               href={`mailto:${COMMITTEE[0].email}`}
-              className="inline-flex min-h-[40px] items-center whitespace-nowrap transition hover:text-white"
+              className="inline-flex min-h-[44px] items-center whitespace-nowrap transition hover:text-white"
             >
               {COMMITTEE[0].email}
             </a>
@@ -81,7 +81,7 @@ export function ContactSection() {
               href={FESTIVAL.social.instagram}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap transition hover:text-stellarlight"
+              className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap transition hover:text-stellarlight"
             >
               <Instagram className="h-3.5 w-3.5 shrink-0" />
               <span>{FESTIVAL.social.instagramHandle}</span>
@@ -114,7 +114,7 @@ export function SiteFooter() {
               key={item.id}
               href={`#${item.id}`}
               onClick={() => spaceAudio.onUi("tick")}
-              className="font-mono-hud inline-flex min-h-[36px] items-center whitespace-nowrap text-[11px] uppercase tracking-[0.13em] text-starlight/70 transition hover:text-white"
+              className="font-mono-hud inline-flex min-h-[44px] items-center whitespace-nowrap text-[11px] uppercase tracking-[0.13em] text-starlight/70 transition hover:text-white"
             >
               {item.label}
             </a>
@@ -124,7 +124,7 @@ export function SiteFooter() {
         <a
           href="#top"
           onClick={() => spaceAudio.onUi("tick")}
-          className="font-mono-hud inline-flex min-h-[36px] shrink-0 items-center whitespace-nowrap text-[11px] uppercase tracking-[0.15em] text-stellar transition hover:text-stellarlight"
+          className="font-mono-hud inline-flex min-h-[44px] shrink-0 items-center whitespace-nowrap text-[11px] uppercase tracking-[0.15em] text-stellar transition hover:text-stellarlight"
         >
           Return to Top ↑
         </a>

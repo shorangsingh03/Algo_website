@@ -109,11 +109,11 @@ insert into public.event_settings (
   banner_url, rulebook_url
 ) values
   ('line-follower', 'LF-01', 'Line Follower', 'TBA', 'TBA', 'VIT Mumbai', '28 January 2027', '09:00 AM IST', 1, 4, true, true, 120, '/posters/2027/line-follower.svg', ''),
-  ('robo-sumo',     'RS-02', 'Robo Sumo',     'TBA', 'TBA', 'VIT Mumbai', '28 January 2027', '09:00 AM IST', 1, 4, true, true, 120, '/posters/2027/robo-sumo.svg', ''),
+  ('robo-sumo',     'RS-02', 'Robo Sumo',     'TBA', '₹30,000', 'VIT Campus, Wadala', '28–31 Jan 2027', '3 Rounds × 1 Min', 1, 4, true, true, 120, '/posters/2027/robo-sumo.svg', ''),
   ('robo-soccer',   'RC-03', 'Robo Soccer',   'TBA', 'TBA', 'VIT Mumbai', '28 January 2027', '09:00 AM IST', 1, 4, true, true, 120, '/posters/2027/robo-soccer.svg', ''),
   ('robo-wars',     'RW-04', 'Robo Wars',     '₹2,500', '₹2,00,000', 'Ground 02', '28 January 2027', '08:00 AM – 08:00 PM', 1, 4, true, true, 96, '/posters/2027/robo-wars.svg', '/rulebooks/robo-wars.pdf'),
-  ('codethon',      'CD-05', 'Codethon',      'TBA', 'TBA', 'VIT Mumbai', '28 January 2027', '09:00 AM IST', 1, 2, false, true, 200, '/posters/2027/codethon.svg', ''),
-  ('robo-race',     'RR-06', 'Robo Race',     'TBA', 'TBA', 'VIT Mumbai', '28 January 2027', '09:00 AM IST', 1, 4, true, true, 120, '/posters/2027/robo-race.svg', '')
+  ('codethon',      'CD-05', 'Code-A-Thon',   '₹400', '₹50,000', 'VIT Campus, Wadala', '6 Feb 2027', '8-Hour Sprint', 2, 4, false, true, 200, '/posters/2027/codethon.svg', ''),
+  ('robo-race',     'RR-06', 'Robo Race',     'TBA', '₹30,000', 'VIT Campus, Wadala', '29–31 Jan 2027', 'Timed Obstacle Circuit', 1, 4, true, true, 120, '/posters/2027/robo-race.svg', '')
 on conflict (slug) do nothing;
 
 -- 3. REGISTRATIONS TABLE (Zero public read access — student PII stays strictly private)

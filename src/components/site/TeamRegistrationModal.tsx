@@ -32,6 +32,13 @@ interface TeamRegistrationModalProps {
 
 const YEAR_OPTIONS = ["FE / 1st Year", "SE / 2nd Year", "TE / 3rd Year", "BE / 4th Year", "Diploma / PG"]
 
+function normalizeIndianPhone(raw: string): string {
+  const digits = raw.replace(/[^0-9]/g, "")
+  if (digits.length === 12 && digits.startsWith("91")) return digits.slice(2)
+  if (digits.length === 11 && digits.startsWith("0")) return digits.slice(1)
+  return digits
+}
+
 export default function TeamRegistrationModal({
   open,
   initialEventSlug,
@@ -66,11 +73,12 @@ export default function TeamRegistrationModal({
   const [copied, setCopied] = useState(false)
 
   useEffect(() => {
-    if (open && initialEventSlug) {
-      setEventSlug(initialEventSlug)
-    }
     if (open) {
+      if (initialEventSlug) setEventSlug(initialEventSlug)
+      setMode("register")
+      setReceipt(null)
       setErrorMsg("")
+      setCopied(false)
     }
   }, [open, initialEventSlug])
 
@@ -91,17 +99,28 @@ export default function TeamRegistrationModal({
   const selectedOfficial =
     OFFICIAL_EVENTS.find((ev) => ev.slug === eventSlug) ?? OFFICIAL_EVENTS[0]
   const liveEvent = liveSettings[eventSlug]
-  const maxMembers = liveEvent?.team_size_max ?? (4)
+  const minMembers = liveEvent?.team_size_min ?? (eventSlug === "codethon" ? 2 : 1)
+  const maxMembers = Math.max(minMembers, liveEvent?.team_size_max ?? 4)
   const needsBotName = liveEvent?.needs_bot_name ?? eventSlug !== "codethon"
   const entryFee = liveEvent?.entry_fee || selectedOfficial.fee
   const upiId = liveEvent?.upi_id || ""
   const registrationOpen = liveEvent ? liveEvent.registration_open : true
 
-  // Trim extra members if user switches to an event with smaller team cap (e.g. Codethon max 2)
+  // Sync additional member slots when switching between events with different min/max team caps
   useEffect(() => {
-    const maxExtra = Math.max(0, maxMembers - 1)
-    setMembers((prev) => (prev.length > maxExtra ? prev.slice(0, maxExtra) : prev))
-  }, [maxMembers])
+    const minExtra = Math.max(0, minMembers - 1)
+    const maxExtra = Math.max(minExtra, maxMembers - 1)
+    setMembers((prev) => {
+      if (prev.length > maxExtra) return prev.slice(0, maxExtra)
+      if (prev.length < minExtra) {
+        return [
+          ...prev,
+          ...Array.from({ length: minExtra - prev.length }, () => ({ name: "", email: "", phone: "" })),
+        ]
+      }
+      return prev
+    })
+  }, [minMembers, maxMembers])
 
   const addMember = () => {
     if (members.length + 1 >= maxMembers) return
@@ -113,6 +132,7 @@ export default function TeamRegistrationModal({
   }
 
   const removeMember = (idx: number) => {
+    if (members.length <= Math.max(0, minMembers - 1)) return
     setMembers((prev) => prev.filter((_, i) => i !== idx))
   }
 
@@ -129,13 +149,35 @@ export default function TeamRegistrationModal({
       return
     }
 
+    const cleanLeaderPhone = normalizeIndianPhone(leaderPhone)
+    if (cleanLeaderPhone.length !== 10) {
+      setErrorMsg("Please enter a valid 10-digit WhatsApp mobile number for the squad leader.")
+      return
+    }
+
     const cleanedMembers = members
       .map((m) => ({
         name: m.name.trim(),
         email: m.email.trim(),
-        phone: m.phone.replace(/[^0-9]/g, "").slice(-10),
+        phone: normalizeIndianPhone(m.phone),
       }))
       .filter((m) => m.name.length > 0)
+
+    for (let i = 0; i < cleanedMembers.length; i++) {
+      const p = cleanedMembers[i].phone
+      if (p.length > 0 && p.length !== 10) {
+        setErrorMsg(`Member 0${i + 2}'s phone number must be 10 digits (or leave it blank).`)
+        return
+      }
+    }
+
+    const totalSquadSize = 1 + cleanedMembers.length
+    if (totalSquadSize < minMembers) {
+      setErrorMsg(
+        `${selectedOfficial.name} requires at least ${minMembers} squad members (leader + ${minMembers - 1} additional member${minMembers - 1 > 1 ? "s" : ""}).`,
+      )
+      return
+    }
 
     setSubmitting(true)
     try {
@@ -146,7 +188,7 @@ export default function TeamRegistrationModal({
         college_name: collegeName.trim(),
         leader_name: leaderName.trim(),
         leader_email: leaderEmail.trim(),
-        leader_phone: leaderPhone.trim(),
+        leader_phone: cleanLeaderPhone,
         leader_year: leaderYear,
         members: cleanedMembers,
         payment_utr: paymentUtr.trim(),
@@ -162,9 +204,14 @@ export default function TeamRegistrationModal({
   const handleLookupSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setErrorMsg("")
+    const cleanLookupPhone = normalizeIndianPhone(lookupPhone)
+    if (cleanLookupPhone.length !== 10) {
+      setErrorMsg("Please enter the leader's 10-digit WhatsApp mobile number.")
+      return
+    }
     setSubmitting(true)
     try {
-      const res = await lookupSquadRegistration(lookupCode.trim(), lookupPhone.trim())
+      const res = await lookupSquadRegistration(lookupCode.trim(), cleanLookupPhone)
       setReceipt(res)
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Could not locate your registration.")
@@ -230,7 +277,7 @@ export default function TeamRegistrationModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close registration modal"
-                className="font-mono-hud inline-flex min-h-[40px] items-center gap-1.5 border border-starlight/25 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition hover:border-stellar hover:text-stellar"
+                className="font-mono-hud inline-flex min-h-[44px] items-center gap-1.5 border border-starlight/25 px-3 text-[11px] uppercase tracking-[0.16em] text-starlight transition hover:border-stellar hover:text-stellar"
               >
                 <X className="h-4 w-4" /> Close
               </button>
@@ -403,7 +450,7 @@ export default function TeamRegistrationModal({
                         setMode("register")
                         setErrorMsg("")
                       }}
-                      className={`font-mono-hud min-h-[40px] border-b pb-2 text-[11px] uppercase tracking-[0.18em] transition ${
+                      className={`font-mono-hud min-h-[44px] border-b pb-2 text-[11px] uppercase tracking-[0.18em] transition ${
                         mode === "register"
                           ? "border-stellar text-white"
                           : "border-transparent text-starlight/60 hover:text-white"
@@ -417,7 +464,7 @@ export default function TeamRegistrationModal({
                         setMode("lookup")
                         setErrorMsg("")
                       }}
-                      className={`font-mono-hud inline-flex min-h-[40px] items-center gap-1.5 border-b pb-2 text-[11px] uppercase tracking-[0.18em] transition ${
+                      className={`font-mono-hud inline-flex min-h-[44px] items-center gap-1.5 border-b pb-2 text-[11px] uppercase tracking-[0.18em] transition ${
                         mode === "lookup"
                           ? "border-stellar text-white"
                           : "border-transparent text-starlight/60 hover:text-white"
@@ -439,14 +486,15 @@ export default function TeamRegistrationModal({
                     <form onSubmit={handleRegisterSubmit} className="space-y-4">
                       {/* Event Selector */}
                       <div>
-                        <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.18em] text-starlight/75">
+                        <label htmlFor="reg-event-slug" className="font-mono-hud block text-[11px] uppercase tracking-[0.18em] text-starlight/85">
                           Competition Arena
                         </label>
                         <select
+                          id="reg-event-slug"
                           value={eventSlug}
                           disabled={lockEvent}
                           onChange={(e) => setEventSlug(e.target.value)}
-                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white focus:border-stellar focus:outline-none disabled:opacity-75"
+                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white focus:border-stellar focus:outline-none disabled:opacity-75"
                         >
                           {OFFICIAL_EVENTS.map((ev) => (
                             <option key={ev.slug} value={ev.slug} className="bg-[#050505]">
@@ -456,7 +504,7 @@ export default function TeamRegistrationModal({
                         </select>
                         <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 font-mono-hud text-[10.5px] uppercase tracking-[0.14em] text-starlight/65">
                           <span>Fee: {entryFee}</span>
-                          <span>Max Squad: {maxMembers} Members</span>
+                          <span>Squad: {minMembers === maxMembers ? `${maxMembers}` : `${minMembers}–${maxMembers}`} Members</span>
                           <span className={registrationOpen ? "text-emerald-300" : "text-[#E09A9E]"}>
                             {registrationOpen ? "Open" : "Closed"}
                           </span>
@@ -466,44 +514,47 @@ export default function TeamRegistrationModal({
                       {/* Squad & Bot Identity */}
                       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                         <div>
-                          <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                          <label htmlFor="reg-team-name" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                             Squad / Team Name *
                           </label>
                           <input
+                            id="reg-team-name"
                             required
                             value={teamName}
                             onChange={(e) => setTeamName(e.target.value)}
                             placeholder="e.g. Obsidian Strikers"
-                            className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                            className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                           />
                         </div>
 
                         {needsBotName && (
                           <div>
-                            <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                            <label htmlFor="reg-bot-name" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                               Robot Name *
                             </label>
                             <input
+                              id="reg-bot-name"
                               required
                               value={botName}
                               onChange={(e) => setBotName(e.target.value)}
                               placeholder="e.g. APEX-15"
-                              className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                              className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                             />
                           </div>
                         )}
                       </div>
 
                       <div>
-                        <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                        <label htmlFor="reg-college-name" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                           College / Institute Name *
                         </label>
                         <input
+                          id="reg-college-name"
                           required
                           value={collegeName}
                           onChange={(e) => setCollegeName(e.target.value)}
                           placeholder="e.g. Vidyalankar Institute of Technology, Mumbai"
-                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                         />
                       </div>
 
@@ -514,55 +565,59 @@ export default function TeamRegistrationModal({
                         </span>
                         <div className="mt-3 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                           <div>
-                            <label className="font-mono-hud block text-[10px] uppercase tracking-[0.15em] text-starlight/70">
+                            <label htmlFor="reg-leader-name" className="font-mono-hud block text-[11px] uppercase tracking-[0.15em] text-starlight/85">
                               Full Name *
                             </label>
                             <input
+                              id="reg-leader-name"
                               required
                               value={leaderName}
                               onChange={(e) => setLeaderName(e.target.value)}
                               placeholder="Leader full name"
-                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                             />
                           </div>
 
                           <div>
-                            <label className="font-mono-hud block text-[10px] uppercase tracking-[0.15em] text-starlight/70">
+                            <label htmlFor="reg-leader-phone" className="font-mono-hud block text-[11px] uppercase tracking-[0.15em] text-starlight/85">
                               WhatsApp Number (10 digits) *
                             </label>
                             <input
+                              id="reg-leader-phone"
                               required
                               type="tel"
                               inputMode="numeric"
                               value={leaderPhone}
                               onChange={(e) => setLeaderPhone(e.target.value)}
                               placeholder="98XXXXXXXX"
-                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                             />
                           </div>
 
                           <div>
-                            <label className="font-mono-hud block text-[10px] uppercase tracking-[0.15em] text-starlight/70">
+                            <label htmlFor="reg-leader-email" className="font-mono-hud block text-[11px] uppercase tracking-[0.15em] text-starlight/85">
                               Email Address *
                             </label>
                             <input
+                              id="reg-leader-email"
                               required
                               type="email"
                               value={leaderEmail}
                               onChange={(e) => setLeaderEmail(e.target.value)}
                               placeholder="leader@college.edu"
-                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                             />
                           </div>
 
                           <div>
-                            <label className="font-mono-hud block text-[10px] uppercase tracking-[0.15em] text-starlight/70">
+                            <label htmlFor="reg-leader-year" className="font-mono-hud block text-[11px] uppercase tracking-[0.15em] text-starlight/85">
                               Academic Year
                             </label>
                             <select
+                              id="reg-leader-year"
                               value={leaderYear}
                               onChange={(e) => setLeaderYear(e.target.value)}
-                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[14px] text-white focus:border-stellar focus:outline-none"
+                              className="mt-1 w-full border border-starlight/25 bg-[#0a0a0c] px-3 py-2 text-[16px] sm:text-[14px] text-white focus:border-stellar focus:outline-none"
                             >
                               {YEAR_OPTIONS.map((yr) => (
                                 <option key={yr} value={yr} className="bg-[#050505]">
@@ -585,7 +640,7 @@ export default function TeamRegistrationModal({
                               <button
                                 type="button"
                                 onClick={addMember}
-                                className="font-mono-hud inline-flex items-center gap-1 border border-starlight/30 px-2.5 py-1 text-[10.5px] uppercase tracking-[0.14em] text-stellar transition hover:border-stellar"
+                                className="font-mono-hud inline-flex min-h-[44px] items-center gap-1.5 border border-starlight/35 px-3.5 text-[11px] uppercase tracking-[0.14em] text-stellar transition hover:border-stellar"
                               >
                                 <Plus className="h-3.5 w-3.5" />
                                 <span>Add Member</span>
@@ -619,21 +674,21 @@ export default function TeamRegistrationModal({
                                       value={m.name}
                                       onChange={(e) => updateMember(idx, "name", e.target.value)}
                                       placeholder="Full name *"
-                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[13px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[16px] sm:text-[13px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                                     />
                                     <input
                                       type="email"
                                       value={m.email}
                                       onChange={(e) => updateMember(idx, "email", e.target.value)}
                                       placeholder="Email"
-                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[13px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[16px] sm:text-[13px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                                     />
                                     <input
                                       type="tel"
                                       value={m.phone}
                                       onChange={(e) => updateMember(idx, "phone", e.target.value)}
                                       placeholder="Phone"
-                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[13px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                                      className="border border-starlight/20 bg-[#050505] px-2.5 py-1.5 text-[16px] sm:text-[13px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                                     />
                                   </div>
                                 </div>
@@ -645,7 +700,7 @@ export default function TeamRegistrationModal({
 
                       {/* Payment UTR / Reference */}
                       <div className="border-t border-starlight/15 pt-4">
-                        <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                        <label htmlFor="reg-payment-utr" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                           UPI Transaction ID / UTR {upiId ? "(Optional if paying on desk)" : "(Optional)"}
                         </label>
                         {upiId && (
@@ -655,10 +710,11 @@ export default function TeamRegistrationModal({
                           </p>
                         )}
                         <input
+                          id="reg-payment-utr"
                           value={paymentUtr}
                           onChange={(e) => setPaymentUtr(e.target.value)}
                           placeholder="12-digit UTR / Reference Number (leave blank if paying later)"
-                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                         />
                       </div>
 
@@ -694,30 +750,32 @@ export default function TeamRegistrationModal({
                       </p>
 
                       <div>
-                        <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                        <label htmlFor="reg-lookup-code" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                           Registration Code *
                         </label>
                         <input
+                          id="reg-lookup-code"
                           required
                           value={lookupCode}
                           onChange={(e) => setLookupCode(e.target.value)}
                           placeholder="e.g. ALGO-RW-001"
-                          className="font-tabular mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] uppercase text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                          className="font-tabular mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] uppercase text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                         />
                       </div>
 
                       <div>
-                        <label className="font-mono-hud block text-[10.5px] uppercase tracking-[0.16em] text-starlight/75">
+                        <label htmlFor="reg-lookup-phone" className="font-mono-hud block text-[11px] uppercase tracking-[0.16em] text-starlight/85">
                           Leader WhatsApp Number (10 digits) *
                         </label>
                         <input
+                          id="reg-lookup-phone"
                           required
                           type="tel"
                           inputMode="numeric"
                           value={lookupPhone}
                           onChange={(e) => setLookupPhone(e.target.value)}
                           placeholder="98XXXXXXXX"
-                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[14px] text-white placeholder:text-starlight/35 focus:border-stellar focus:outline-none"
+                          className="mt-1.5 w-full border border-starlight/25 bg-[#0a0a0c] px-3.5 py-2.5 text-[16px] sm:text-[14px] text-white placeholder:text-starlight/55 focus:border-stellar focus:outline-none"
                         />
                       </div>
 

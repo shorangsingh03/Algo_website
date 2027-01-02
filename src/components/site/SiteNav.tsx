@@ -149,15 +149,20 @@ export default function SiteNav() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)) return
+      const target = e.target as HTMLElement | null
+      if (target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable)) {
+        return
+      }
       if (e.key === "Escape" && menuOpen) setMenuOpen(false)
-      if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey) {
+      if ((e.key === "m" || e.key === "M") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (passModalOpen || registerSheetOpen || freeFlightOpen) return
+        if (!menuOpen && document.querySelector('[role="dialog"][aria-modal="true"]')) return
         setMenuOpen((prev) => !prev)
       }
     }
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
-  }, [menuOpen])
+  }, [menuOpen, passModalOpen, registerSheetOpen, freeFlightOpen])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -225,7 +230,7 @@ export default function SiteNav() {
                 spaceAudio.onUi("tick")
                 openRegisterSheet()
               }}
-              className="font-mono-hud hidden min-h-[36px] items-center gap-1.5 border-b border-stellar/70 px-0.5 text-[11px] uppercase tracking-[0.16em] text-stellar transition hover:border-stellarlight hover:text-stellarlight md:inline-flex"
+              className="font-mono-hud hidden min-h-[44px] items-center gap-1.5 border-b border-stellar/70 px-0.5 text-[11px] uppercase tracking-[0.16em] text-stellar transition hover:border-stellarlight hover:text-stellarlight md:inline-flex"
             >
               <span>Register</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
@@ -304,7 +309,7 @@ export default function SiteNav() {
                 setMenuOpen((v) => !v)
               }}
               aria-expanded={menuOpen}
-              className="font-mono-hud flex min-h-[36px] items-center gap-2 border-b border-starlight/35 px-0.5 text-[11px] uppercase tracking-[0.16em] text-starlight transition hover:border-stellar hover:text-stellarlight"
+              className="font-mono-hud flex min-h-[44px] items-center gap-2 border-b border-starlight/35 px-0.5 text-[11px] uppercase tracking-[0.16em] text-starlight transition hover:border-stellar hover:text-stellarlight"
             >
               <Compass className="h-3.5 w-3.5 text-stellar" />
               <span>{menuOpen ? "Close" : "Bridge"}</span>

@@ -193,8 +193,10 @@ export default function EventPortalPage({
           target.tagName === "SELECT" ||
           target.isContentEditable)
       if (inInput) return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
 
       if (
+        import.meta.env.DEV &&
         portal.flags.debugOverlayShortcut &&
         (e.key === "~" || e.key === "`" || e.code === "Backquote")
       ) {
@@ -638,7 +640,7 @@ export default function EventPortalPage({
                 onClick={() => jumpToChapter(ch.id)}
                 aria-current={isCurrent ? "step" : undefined}
                 aria-label={`Jump to chapter ${ch.number}: ${ch.name}`}
-                className="group relative flex min-h-[30px] items-center gap-2.5 py-0.5"
+                className="group relative flex min-h-[44px] items-center gap-2.5 py-0.5"
               >
                 <span className="font-mono-hud pointer-events-none translate-x-1 whitespace-nowrap bg-[#050505] px-2.5 py-1 text-[11.5px] uppercase tracking-[0.14em] text-starlight/95 opacity-0 transition-all duration-200 group-hover:translate-x-0 group-hover:opacity-100">
                   {ch.name}
@@ -1076,8 +1078,8 @@ export default function EventPortalPage({
         </div>
       </div>
 
-      {/* Developer Debug Overlay (~ key only) */}
-      {debugOpen && (
+      {/* Developer Debug Overlay (~ key, DEV only) */}
+      {import.meta.env.DEV && debugOpen && (
         <aside
           aria-label="Portal debug overlay"
           className="fixed left-4 top-[64px] z-50 border border-stellar/50 bg-[#050505]/95 px-4 py-3 font-mono-hud text-[12px] text-starlight"

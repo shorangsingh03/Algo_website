@@ -311,6 +311,19 @@ export function getPortalConfig(slug: string | null): PortalConfig | null {
 export function hasLivePortal(slug: string | null | undefined): boolean {
   if (!slug) return false
   const key = slug.toLowerCase()
-  if (key === "codethon" || key === "code-a-thon" || key === "codeathon") return true
+  if (
+    key === "codethon" ||
+    key === "code-a-thon" ||
+    key === "codeathon" ||
+    key === "line-follower" ||
+    key === "path-blitz" ||
+    key === "robo-sumo" ||
+    key === "steel-striker" ||
+    key === "robo-soccer" ||
+    key === "robo-race" ||
+    key === "mech-velocity"
+  ) {
+    return true
+  }
   return Boolean(PORTALS[key])
 }

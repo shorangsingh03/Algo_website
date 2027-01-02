@@ -20,6 +20,7 @@ import { RUNWAY_HEIGHTS } from "@/config/beats"
 import { useFilmReady } from "@/lib/useFilmReady"
 import { spaceAudio } from "@/lib/audio"
 import { useSiteExperience } from "@/lib/factionContext"
+import { useAllEventSettings } from "@/lib/useEventSettings"
 
 const ConstellationMap = lazy(() => import("@/components/site/ConstellationMap"))
 
@@ -29,6 +30,7 @@ const isExternalUrl = (url?: string) => Boolean(url && /^https?:\/\//i.test(url)
 
 export default function EventsSection() {
   const { openPassModal, liteMode } = useSiteExperience()
+  const liveSettings = useAllEventSettings()
   const filmReadyRef = useFilmReady<HTMLDivElement>(252, 294, 4, {
     groupId: "poster_arc",
     zone: "bottom",
@@ -179,6 +181,7 @@ export default function EventsSection() {
         return
       }
       if (dossier) return
+      if (e.altKey || e.ctrlKey || e.metaKey) return
       const sec = document.getElementById("events")
       if (!sec) return
       const rect = sec.getBoundingClientRect()
@@ -719,7 +722,7 @@ export default function EventsSection() {
                         Entry Fee
                       </dt>
                       <dd className="font-tabular mt-0.5 text-[15px] text-stellarlight">
-                        {dossier.fee}
+                        {liveSettings[(dossier as unknown as OfficialEvent).slug]?.entry_fee || dossier.fee}
                       </dd>
                     </div>
                   </div>
@@ -735,9 +738,9 @@ export default function EventsSection() {
                     <span>See schedule &amp; venue</span>
                   </button>
 
-                  {dossier.rulebookUrl ? (
+                  {(liveSettings[(dossier as unknown as OfficialEvent).slug]?.rulebook_url || dossier.rulebookUrl) ? (
                     <a
-                      href={dossier.rulebookUrl}
+                      href={liveSettings[(dossier as unknown as OfficialEvent).slug]?.rulebook_url || dossier.rulebookUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={() => spaceAudio.onUi("tick")}

@@ -1,0 +1,34 @@
+{
+    "chapterRanges":  {
+                          "specs":  {
+                                        "startFrame":  151,
+                                        "endFrame":  225
+                                    },
+                          "velocity":  {
+                                           "startFrame":  337,
+                                           "endFrame":  409
+                                       },
+                          "entry":  {
+                                        "startFrame":  410,
+                                        "endFrame":  503
+                                    },
+                          "rules":  {
+                                        "startFrame":  226,
+                                        "endFrame":  336
+                                    },
+                          "overview":  {
+                                           "startFrame":  0,
+                                           "endFrame":  150
+                                       }
+                      },
+    "slug":  "robo-sumo",
+    "sharedGrade":  "curves=all=\u00270/0 0.14/0.10 0.50/0.54 0.84/0.91 1/1\u0027,eq=contrast=1.08:saturation=1.08:gamma=1.00,unsharp=5:5:0.35:3:3:0.0",
+    "version":  "v2",
+    "heroIntroEndFrame":  78,
+    "fps":  30,
+    "litePath":  "/portals/robo-sumo/v2/lite/frame_",
+    "generatedAt":  "2027-01-02T02:05:58.5522856+05:30",
+    "frameCount":  504,
+    "portraitPath":  "/portals/robo-sumo/v2/portrait/frame_",
+    "desktopPath":  "/portals/robo-sumo/v2/desktop/frame_"
+}
